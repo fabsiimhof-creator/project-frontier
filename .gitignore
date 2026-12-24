@@ -1,0 +1,7 @@
+unreal/Binaries/
+unreal/Intermediate/
+unreal/DerivedDataCache/
+unreal/Saved/
+.vs/
+*.sln
+*.slnx

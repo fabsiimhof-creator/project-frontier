@@ -1,0 +1,63 @@
+// Spieldaten: automatisch aus FrontierDatabase.cpp uebernommen
+export const ITEMS = [
+  { id: "Wood", name: "Holz", info: "Stammstück von einem gefällten Baum", max: 50, tree: 0, rock: 0, time: 0.8, xp: 2 },
+  { id: "Stone", name: "Stein", info: "Handlicher Stein für Werkzeuge und Fundamente", max: 50, tree: 0, rock: 0, time: 0.8, xp: 2 },
+  { id: "Branch", name: "Ast", info: "Kleiner Ast vom Waldboden", max: 50, tree: 0, rock: 0, time: 0.8, xp: 1 },
+  { id: "Fiber", name: "Pflanzenfaser", info: "Zum Binden von Werkzeugen und Dächern", max: 50, tree: 0, rock: 0, time: 0.8, xp: 1 },
+  { id: "Berry", name: "Beeren", info: "Rechtsklick: essen, füllt die Ausdauer", max: 30, tree: 0, rock: 0, time: 0.8, xp: 1 },
+  { id: "Plank", name: "Holzplanke", info: "Wichtigstes Baumaterial", max: 100, tree: 0, rock: 0, time: 0.8, xp: 0 },
+  { id: "Pinecone", name: "Tannenzapfen", info: "In die Hand nehmen und einpflanzen: daraus wächst eine Fichte", max: 50, tree: 0, rock: 0, time: 0.8, xp: 1 },
+  { id: "Mushroom", name: "Pilz", info: "Rechtsklick: essen, füllt etwas Ausdauer", max: 30, tree: 0, rock: 0, time: 0.8, xp: 1 },
+  { id: "StoneHatchet", name: "Steinbeil", info: "Leicht und schnell, fällt Bäume langsam", max: 1, tree: 14, rock: 4, time: 0.65, xp: 0 },
+  { id: "StoneAxe", name: "Steinaxt", info: "Schwer, fällt Bäume deutlich schneller", max: 1, tree: 30, rock: 6, time: 0.85, xp: 0 },
+  { id: "WoodHammer", name: "Holzhammer", info: "Zerlegt große Felsen und baut schneller", max: 1, tree: 2, rock: 20, time: 0.75, xp: 0 },
+  { id: "CampKit", name: "Lagerplatz", info: "Im Baumodus (B) aufstellen", max: 5, tree: 0, rock: 0, time: 0.8, xp: 0 },
+  { id: "WorkbenchKit", name: "Werkbank", info: "Im Baumodus (B) aufstellen", max: 5, tree: 0, rock: 0, time: 0.8, xp: 0 },
+];
+export const RECIPES = [
+  { id: "R.StoneHatchet", out: "StoneHatchet", count: 1, bonus: 0, level: 1, xp: 20, cost: {"Branch":2,"Stone":2,"Fiber":3} },
+  { id: "R.Plank", out: "Plank", count: 4, bonus: 2, level: 1, xp: 2, cost: {"Wood":1} },
+  { id: "R.WoodHammer", out: "WoodHammer", count: 1, bonus: 0, level: 1, xp: 20, cost: {"Branch":2,"Wood":1,"Fiber":2} },
+  { id: "R.Camp", out: "CampKit", count: 1, bonus: 0, level: 1, xp: 15, cost: {"Stone":5,"Branch":4,"Wood":2} },
+  { id: "R.StoneAxe", out: "StoneAxe", count: 1, bonus: 0, level: 2, xp: 30, cost: {"Branch":3,"Stone":4,"Fiber":5} },
+  { id: "R.Workbench", out: "WorkbenchKit", count: 1, bonus: 0, level: 2, xp: 30, cost: {"Plank":8,"Wood":2,"Stone":4} },
+];
+export const BUILDS = [
+  { id: "Foundation", name: "Fundament", info: "Basis für jedes Haus", snap: "foundation", c: [0, 0, -60], h: [150, 150, 60], level: 1, xp: 8, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Wood":2,"Stone":3} },
+  { id: "Wall", name: "Holzwand", info: "Rastet an Fundament, Boden oder Wand ein", snap: "wall", c: [0, 0, 150], h: [150, 10, 150], level: 1, xp: 6, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":5} },
+  { id: "DoorWall", name: "Wand mit Tür", info: "E öffnet und schließt die Tür", snap: "wall", c: [0, 0, 150], h: [150, 10, 150], level: 1, xp: 8, storage: 0, door: true, hinge: [-50, 0, 0], bench: false, fire: false, cost: {"Plank":6,"Fiber":1} },
+  { id: "Floor", name: "Holzboden", info: "Zwischendecke für ein weiteres Stockwerk", snap: "floor", c: [0, 0, -10], h: [150, 150, 10], level: 1, xp: 6, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":4} },
+  { id: "Roof", name: "Dach", info: "Schräge, zwei gegenüber ergeben einen First", snap: "roof", c: [0, 0, 85], h: [150, 150, 75], level: 1, xp: 8, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":4,"Fiber":2} },
+  { id: "Camp", name: "Lagerplatz", info: "Feuerstelle: Licht, Rasten und Speichern mit E", snap: "free", c: [0, 0, 30], h: [75, 75, 35], level: 1, xp: 15, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: true, cost: {"CampKit":1} },
+  { id: "WindowWall", name: "Wand mit Fenster", info: "Lässt Tageslicht ins Haus", snap: "wall", c: [0, 0, 150], h: [150, 10, 150], level: 2, xp: 8, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":5,"Branch":1} },
+  { id: "Gable", name: "Giebel", info: "Schließt das Dreieck unter dem Dach", snap: "gable", c: [0, 0, 75], h: [150, 10, 75], level: 2, xp: 5, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":3} },
+  { id: "Fence", name: "Zaun", info: "Rastet an anderen Zäunen ein", snap: "fence", c: [0, 0, 45], h: [150, 10, 75], level: 2, xp: 4, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Wood":1,"Branch":2} },
+  { id: "Workbench", name: "Werkbank", info: "In der Nähe geben Planken mehr Ertrag", snap: "free", c: [0, 0, 50], h: [95, 45, 50], level: 2, xp: 20, storage: 0, door: false, hinge: [0, 0, 0], bench: true, fire: false, cost: {"WorkbenchKit":1} },
+  { id: "Stairs", name: "Treppe", info: "Führt ein Stockwerk nach oben", snap: "stairs", c: [0, 0, 150], h: [75, 150, 150], level: 3, xp: 10, storage: 0, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Plank":8} },
+  { id: "Gate", name: "Tor", info: "Breiter Durchgang im Zaun, E öffnet", snap: "fence", c: [0, 0, 80], h: [150, 12, 110], level: 3, xp: 10, storage: 0, door: true, hinge: [-125, 0, 0], bench: false, fire: false, cost: {"Wood":2,"Plank":4} },
+  { id: "Cabin", name: "Kleines Holzhaus", info: "Fertiges Haus in einem Schritt", snap: "free", c: [0, 0, 175], h: [250, 200, 235], level: 3, xp: 60, storage: 0, door: true, hinge: [-50, -200, 0], bench: false, fire: false, cost: {"Wood":10,"Plank":30,"Stone":10,"Fiber":8} },
+  { id: "Storehouse", name: "Lagerhaus", info: "24 Lagerplätze, Zugriff mit E", snap: "free", c: [0, 0, 125], h: [180, 140, 185], level: 4, xp: 50, storage: 24, door: false, hinge: [0, 0, 0], bench: false, fire: false, cost: {"Wood":8,"Plank":20,"Stone":8} },
+];
+export const GOALS = [
+  { text: "Hebe Äste vom Waldboden auf (E)", key: "Gather.Branch", need: 4 },
+  { text: "Sammle kleine Steine (E)", key: "Gather.Stone", need: 4 },
+  { text: "Sammle Pflanzenfasern (E)", key: "Gather.Fiber", need: 5 },
+  { text: "Stelle ein Steinbeil her (I)", key: "Craft.StoneHatchet", need: 1 },
+  { text: "Beil auswählen (1-8) und Bäume fällen (linke Maustaste)", key: "Fell", need: 1 },
+  { text: "Sammle die Stammstücke ein (E)", key: "Gather.Wood", need: 6 },
+  { text: "Säge Holzplanken (I)", key: "Craft.Plank", need: 12 },
+  { text: "Setze ein Fundament auf eine Lichtung (B)", key: "Build.Foundation", need: 1 },
+  { text: "Baue drei Wände auf das Fundament", key: "Build.Wall", need: 3 },
+  { text: "Baue eine Wand mit Tür", key: "Build.DoorWall", need: 1 },
+  { text: "Setze ein Dach auf die Wände", key: "Build.Roof", need: 1 },
+  { text: "Stelle einen Lagerplatz auf (erst herstellen, dann B)", key: "Build.Camp", need: 1 },
+  { text: "Stelle eine Werkbank auf", key: "Build.Workbench", need: 1 },
+  { text: "Errichte ein kleines Holzhaus", key: "Build.Cabin", need: 1 },
+  { text: "Warte am Lagerfeuer, bis jemand in ein fertiges Haus einzieht", key: "Settler", need: 1 },
+  { text: "Gib einem Bewohner eine Aufgabe (T)", key: "Job", need: 1 },
+  { text: "Errichte ein Lagerhaus für dein Dorf", key: "Build.Storehouse", need: 1 },
+  { text: "Pflanze einen Tannenzapfen ein", key: "Plant", need: 1 },
+  { text: "Lass drei Bewohner einziehen", key: "Settler", need: 3 },
+];
+export const TREE_HEIGHT = [1500, 1850, 2150, 1250, 1450, 1250, 1500];
+export const TRUNK_RADIUS = [21, 25, 29, 14, 16, 27, 33];

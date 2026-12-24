@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Project Frontier</title>
+<meta name="claude:search" content="Ein 3D-Spiel im Browser: In der Ich-Perspektive durch einen Wald laufen, Äste, Steine und Beeren sammeln, Bäume fällen, Werkzeuge herstellen und aus Fundamenten, Wänden und Dächern ein eigenes Dorf bauen. Survival- und Aufbauspiel mit Inventar, Leveln, Tag und Nacht und Spielstand. Steuerung mit Maus und Tastatur oder per Touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Rokkitt:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="level"><b id="lvl"></b><span id="xp"></span><i><u id="xpbar"></u></i></div>
+  <div id="goal"></div>
+  <div id="clock"><b id="time"></b><span id="village"></span></div>
+  <div id="cross"></div>
+  <div id="prompt"></div>
+  <div id="health"><u></u></div>
+  <div id="placing"></div>
+  <div id="stamina"><u></u></div>
+  <div id="hotbar"></div>
+</div>
+<div id="big"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <div id="pad">
+    <button id="t-jump">Sprung</button><button id="t-use">Nehmen</button><button id="t-hit">Schlag</button>
+    <button id="t-rot">Drehen</button><button id="t-cancel">Abbruch</button>
+  </div>
+  <div id="top"><button id="t-bag">Beutel</button><button id="t-build">Bauen</button><button id="t-village">Dorf</button><button id="t-map">Karte</button><button id="t-menu">Menü</button></div>
+</div>
+
+<div id="screen" hidden></div>
+
+<main id="title">
+  <div>
+    <h1>Project Frontier</h1>
+    <p id="intro">Allein im Wald. Sammle, was du findest, fälle deinen ersten Baum und bau dir ein Dorf.</p>
+    <div id="load"><u></u></div>
+    <p id="status">Wald wird geladen</p>
+    <button id="play" hidden>Spielen</button> <button id="settings" hidden>Einstellungen</button>
+    <p id="hint"></p>
+  </div>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>
