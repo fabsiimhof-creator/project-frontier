@@ -3,6 +3,7 @@ import { RECIPES, BUILDS } from "./rules.js";
 import { itemOf, buildOf, nameOf, countOf, canPay, moveSlot, xpNeed, ERRORS } from "./logic.js";
 
 import { JOBS } from "./village.js";
+import { NEXT, LATER, DONE } from "./updates.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -11,7 +12,7 @@ const icon = id => { const i = el("img"); i.src = `icons/${id}.webp`; i.alt = ""
 export class UI {
   constructor() { this.mode = ""; this.dirty = true; this.touch = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches; this.memo = {}; this.live = true; }
   bind(game, actions) {
-    this.g = game; this.act = actions; this.slots(); addEventListener("pointermove", e => this.dragMove(e)); addEventListener("pointerup", e => this.dragEnd(e));
+    this.g = game; this.act = actions; $("news").onclick = () => this.open("updates"); this.slots(); addEventListener("pointermove", e => this.dragMove(e)); addEventListener("pointerup", e => this.dragEnd(e));
     if (this.touch) { document.body.classList.add("touch"); this.touchControls(); }
   }
   set(id, text) { if (this.memo[id] !== text) { this.memo[id] = text; $(id).textContent = text; } }
@@ -22,7 +23,7 @@ export class UI {
 
   // ---- laufende Anzeige
   frame() {
-    const g = this.g; $("hud").hidden = !g.running; if (!g.running) return;
+    const g = this.g, news = $("news"); this.set("news", `In Entwicklung: Update ${NEXT.version}${g.running ? " (U)" : ""}`); news.hidden = !!this.mode || (g.running && this.touch); document.body.classList.toggle("playing", g.running); $("hud").hidden = !g.running; if (!g.running) return;
     this.set("lvl", "Level " + g.level); this.set("xp", `${g.xp} / ${xpNeed(g.level)} XP`); $("xpbar").style.width = g.xp / xpNeed(g.level) * 100 + "%";
     const o = g.goal(); this.set("goal", o ? o.text.replace(/ ?\((E|I|B|T|1-8|erst herstellen, dann B)\)/g, this.touch ? "" : "$&") + (o.need > 1 ? `  ${Math.min(g.count[o.key] || 0, o.need)}/${o.need}` : "") : "");
     const m = Math.floor(g.hour * 60); this.set("time", `Tag ${Math.floor(g.clock / 24) + 1}, `+`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60 / 10) * 10).padStart(2, "0")}`); const n = g.w.pieces.length; const vc = n ? g.villageCenter() : null, vd = vc ? Math.hypot(vc[0] - g.x, vc[1] - g.y) / 100 : 0, w = g.village.list.length, wind = ["O", "SO", "S", "SW", "W", "NW", "N", "NO"];
@@ -114,9 +115,14 @@ export class UI {
     for (const [t, k, a] of [["−", .5, "Verkleinern"], ["+", 2, "Vergrößern"]]) { const b = el("button", "", t); b.setAttribute("aria-label", a); b.onclick = () => { g.map.zoom = Math.min(8, Math.max(1, g.map.zoom * k)); draw(); }; z.append(b); }
     c.setAttribute("role", "img"); c.setAttribute("aria-label", "Karte mit deinem Standort und deinem Dorf"); c.onwheel = e => { g.map.zoom = Math.min(8, Math.max(1, g.map.zoom * (e.deltaY < 0 ? 2 : .5))); draw(); }; draw(); w.append(h, c, z, el("p", "note", "Orange: du. Blau: Bewohner. Das Spiel macht Pause, solange die Karte offen ist.")); return w;
   }
+  win_updates() {
+    const w = el("div", "win small news"), part = (title, tag, items) => { const h = el("h3", "", title), u = el("ul"); if (tag) h.append(el("small", "", tag)); for (const t of items) u.append(el("li", "", t)); w.append(h, u); };
+    w.append(el("h2", "", "Updates")); part("Update " + NEXT.version, "in Entwicklung", NEXT.items); part("Danach geplant", "", LATER); DONE.forEach((d, i) => part("Version " + d.version, i ? "" : "spielst du gerade", d.items));
+    const b = el("button", "", "Schließen"); b.onclick = () => this.close(); w.append(b); return w;
+  }
   win_pause() {
     const g = this.g, w = el("div", "win small"); w.append(el("h2", "", "Pause")); const add = (t, f) => { const b = el("button", "", t); b.onclick = f; w.append(b); };
-    add("Weiter", () => this.close()); add("Speichern", () => g.save(true)); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
+    add("Weiter", () => this.close()); add("Speichern", () => g.save(true)); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Updates", () => { this.mode = "updates"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
     return w;
   }
   win_settings() {
@@ -137,7 +143,7 @@ export class UI {
   win_help() {
     const w = el("div", "win small"), d = el("dl"); w.append(el("h2", "", "Steuerung"));
     const k = this.touch ? [["Links", "Laufen, ganz raus: rennen"], ["Rechts wischen", "Umsehen"], ["Nehmen", "Sammeln, Türen, Lager, Feuer"], ["Schlag", "Werkzeug benutzen, halten zum Fällen"], ["Beutel", "Inventar und Herstellen"], ["Bauen", "Bauen und Zurückbauen"], ["Dorf", "Aufgaben verteilen"]]
-      : [["W A S D", "Laufen"], ["Maus", "Umsehen"], ["Umschalt", "Rennen"], ["Leertaste", "Springen"], ["E", "Sammeln, Türen, Lager, Feuer"], ["Linke Maustaste", "Schlagen, Bauteil setzen"], ["1 bis 8, Mausrad", "Schnellleiste"], ["I", "Inventar und Herstellen"], ["B", "Bauen"], ["V", "Zurückbauen"], ["T", "Dorf und Aufgaben"], ["M", "Karte"], ["R, Mausrad", "Bauteil drehen"], ["X", "Angeschautes Bauteil zurückbauen"], ["ESC oder P", "Pause"]];
+      : [["W A S D", "Laufen"], ["Maus", "Umsehen"], ["Umschalt", "Rennen"], ["Leertaste", "Springen"], ["E", "Sammeln, Türen, Lager, Feuer"], ["Linke Maustaste", "Schlagen, Bauteil setzen"], ["1 bis 8, Mausrad", "Schnellleiste"], ["I", "Inventar und Herstellen"], ["B", "Bauen"], ["V", "Zurückbauen"], ["T", "Dorf und Aufgaben"], ["M", "Karte"], ["U", "Updates"], ["R, Mausrad", "Bauteil drehen"], ["X", "Angeschautes Bauteil zurückbauen"], ["ESC oder P", "Pause"]];
     for (const [a, b] of k) d.append(el("dt", "", a), el("dd", "", b)); const b = el("button", "", "Zurück"); b.onclick = () => { this.mode = "pause"; this.draw(); }; w.append(d, b); return w;
   }
 

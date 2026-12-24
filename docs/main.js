@@ -49,10 +49,10 @@ async function boot() {
   addEventListener("keydown", e => {
     if (!game.running || e.repeat) return; const c = e.code;
     if (["Space", "Tab", "ArrowUp", "ArrowDown"].includes(c) && !ui.mode) e.preventDefault();
-    if (ui.mode) { const m = ui.mode; if (c === "Escape" || c === "KeyP" || (c === "KeyI" && (m === "inventory" || m === "storage")) || (c === "KeyE" && m === "storage") || (c === "KeyB" && m === "build") || (c === "KeyV" && m === "remove") || (c === "KeyM" && m === "map") || (c === "KeyT" && m === "village")) { if (m === "help" || m === "settings") { ui.mode = "pause"; ui.draw(); } else ui.close(); } return; }
+    if (ui.mode) { const m = ui.mode; if (c === "Escape" || c === "KeyP" || (c === "KeyI" && (m === "inventory" || m === "storage")) || (c === "KeyE" && m === "storage") || (c === "KeyB" && m === "build") || (c === "KeyV" && m === "remove") || (c === "KeyM" && m === "map") || (c === "KeyT" && m === "village") || (c === "KeyU" && m === "updates")) { if (m === "help" || m === "settings") { ui.mode = "pause"; ui.draw(); } else ui.close(); } return; }
     game.keys.add(c);
     if (c === "Escape" || c === "KeyP") { if (game.placing || game.wreck) game.cancel(); else ui.open("pause"); }
-    else if (c === "KeyI") ui.open("inventory"); else if (c === "KeyB") ui.open("build"); else if (c === "KeyV") ui.open("remove"); else if (c === "KeyM") ui.open("map"); else if (c === "KeyT") ui.open("village"); else if (c === "KeyE") game.interact(); else if (c === "KeyX") game.dismantle(); else if (c === "KeyR" && game.placing) game.turn(buildOfSnapFree(game) ? 6 : 1); else if (c === "Space") game.jump = true;
+    else if (c === "KeyI") ui.open("inventory"); else if (c === "KeyB") ui.open("build"); else if (c === "KeyV") ui.open("remove"); else if (c === "KeyM") ui.open("map"); else if (c === "KeyT") ui.open("village"); else if (c === "KeyU") ui.open("updates"); else if (c === "KeyE") game.interact(); else if (c === "KeyX") game.dismantle(); else if (c === "KeyR" && game.placing) game.turn(buildOfSnapFree(game) ? 6 : 1); else if (c === "Space") game.jump = true;
     else if (/^Digit[1-8]$/.test(c)) { game.hot = +c[5] - 1; game.swing = -1; }
   });
   const buildOfSnapFree = g => ["Camp", "Workbench", "Cabin", "Storehouse"].includes(g.placing);

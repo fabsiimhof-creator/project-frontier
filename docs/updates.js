@@ -1,0 +1,14 @@
+// Update-Liste fuer das Fenster "Updates". NEXT ist in Arbeit, LATER kommt danach, DONE ist schon im Spiel (neuestes oben).
+export const NEXT = { version: "1.1.1", items: [
+  "Fackel zum Herstellen, damit du nachts etwas siehst",
+  "Regen und Nebel",
+  "Rehe und Hasen im Wald",
+  "Material direkt aus dem Lagerhaus verbauen"
+] };
+export const LATER = ["Hunger und Kochen am Lagerfeuer", "Brunnen, Felder, Wege und Betten"];
+export const DONE = [
+  { version: "1.1.0", items: ["Bewohner ziehen in fertige Häuser ein und übernehmen Aufgaben", "Beeren, Steine und Bäume wachsen nach", "Tannenzapfen einpflanzen", "Karte mit deinem Dorf"] },
+  { version: "1.0.2", items: ["Menü zum Zurückbauen", "Letztes Bauteil zurücknehmen"] },
+  { version: "1.0.1", items: ["Einstellungen für Lautstärke und Blick-Tempo"] },
+  { version: "1.0.0", items: ["Erste Version: sammeln, Bäume fällen, herstellen und ein Dorf bauen"] }
+];

@@ -21,7 +21,7 @@ Im Ordner `docs` den Befehl `python -m http.server` starten und `http://localhos
 
 ## Steuerung
 
-WASD laufen, Maus umsehen, Umschalt rennen, Leertaste springen, E sammeln und benutzen, linke Maustaste schlagen und bauen, I Inventar, B bauen, V zurückbauen, T Dorf, M Karte, ESC Pause.
+WASD laufen, Maus umsehen, Umschalt rennen, Leertaste springen, E sammeln und benutzen, linke Maustaste schlagen und bauen, I Inventar, B bauen, V zurückbauen, T Dorf, M Karte, U Updates, ESC Pause.
 
 ## Aufbau der Browser-Version
 
@@ -32,6 +32,7 @@ WASD laufen, Maus umsehen, Umschalt rennen, Leertaste springen, E sammeln und be
 | `game.js` | Spieler, Fällen, Bauen, Nachwachsen, Spielstand |
 | `village.js` | Bewohner und ihre Aufgaben |
 | `map.js` | Karte |
+| `updates.js` | Liste im Fenster „Updates“ |
 | `world.js` | Grafik, Wald, Himmel |
 | `ui.js`, `style.css` | Anzeige und Menüs |
 
