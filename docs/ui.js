@@ -26,6 +26,7 @@ export class UI {
     const g = this.g, news = $("news"); this.set("news", `In Entwicklung: Update ${NEXT.version}${g.running ? " (U)" : ""}`); news.hidden = !!this.mode || (g.running && this.touch); document.body.classList.toggle("playing", g.running); $("hud").hidden = !g.running; if (!g.running) return;
     this.set("lvl", "Level " + g.level); this.set("xp", `${g.xp} / ${xpNeed(g.level)} XP`); $("xpbar").style.width = g.xp / xpNeed(g.level) * 100 + "%";
     const o = g.goal(); this.set("goal", o ? o.text.replace(/ ?\((E|I|B|T|1-8|erst herstellen, dann B)\)/g, this.touch ? "" : "$&") + (o.need > 1 ? `  ${Math.min(g.count[o.key] || 0, o.need)}/${o.need}` : "") : "");
+    this.drawPlan();
     const m = Math.floor(g.hour * 60); this.set("time", `Tag ${Math.floor(g.clock / 24) + 1}, `+`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60 / 10) * 10).padStart(2, "0")}`); const n = g.w.pieces.length; const vc = n ? g.villageCenter() : null, vd = vc ? Math.hypot(vc[0] - g.x, vc[1] - g.y) / 100 : 0, w = g.village.list.length, wind = ["O", "SO", "S", "SW", "W", "NW", "N", "NO"];
     this.set("village", !n ? "" : vd > 45 ? `Dorf ${Math.round(vd / 5) * 5} m ${wind[((Math.round(Math.atan2(vc[1] - g.y, vc[0] - g.x) / Math.PI * 4) % 8) + 8) % 8]}` : w ? `Dorf: ${w} Bewohner` : `Dorf: ${n} ${n === 1 ? "Bauteil" : "Bauteile"}`);
     if (this.mode === "village") for (const [v, e] of this.live2 ?? []) if (e.textContent !== v.text) e.textContent = v.text;
@@ -37,6 +38,13 @@ export class UI {
   slots() { this.hot = Array.from({ length: 8 }, (_, i) => { const s = el("div", "slot"); s.onpointerdown = () => { this.g.hot = i; this.g.swing = -1; }; $("hotbar").append(s); return s; }); }
   fillSlot(s, x, i, on) { const key = `${x?.id}|${x?.n}|${on}`; if (s.dataset.k === key) return; s.dataset.k = key; s.replaceChildren(); s.classList.toggle("on", !!on); if (i < 8) s.append(el("em", "", String(i + 1))); if (x) { s.append(icon(x.id)); if (x.n > 1) s.append(el("b", "", String(x.n))); } }
   drawHot() { this.hot.forEach((s, i) => this.fillSlot(s, this.g.inv[i], i, i === this.g.hot)); }
+  drawPlan() {
+    const g = this.g, box = $("plan"); box.hidden = !g.plan || !!this.mode; if (box.hidden) return; const now = performance.now(); if (now - (this.planT ?? -999) < 250 && this.planId === g.plan) return; this.planT = now; this.planId = g.plan;
+    const { rows, make } = g.planRows(), d = buildOf[g.plan.id], done = rows.every(r => !r.miss), key = JSON.stringify([g.plan, rows, make]); if (done && !make.length && !g.planDone) { g.planDone = true; this.toast(`Alles da für: ${d.name}`, d.id); g.sound.play("Craft", .6); } if (!done) g.planDone = false;
+    if (this.memo.plan === key) return; this.memo.plan = key; box.replaceChildren(); const h = el("header"); h.append(icon(d.id), el("span", "", (g.plan.n > 1 ? g.plan.n + "x " : "") + d.name)); box.append(h);
+    for (const r of rows) { const l = el("div"); l.append(icon(r.id), el("span", r.miss ? "" : "ok", nameOf(r.id)), el("b", r.miss ? "" : "ok", `${r.have}/${r.n}`)); if (r.hint) l.append(el("small", "", r.hint)); box.append(l); }
+    if (done) box.append(el("p", "", make.length ? `Alles da: ${nameOf(make[0])} herstellen${this.touch ? "" : " (I)"}` : `Alles da: jetzt bauen${this.touch ? "" : " (B)"}`));
+  }
   /** Leiste im Rueckbau-Modus. */
   drawWreck() {
     const g = this.g, p = g.focus?.piece, why = p ? g.stuck(p) : "", key = "w" + (p ? g.w.pieces.indexOf(p) + why + g.w.pieces.length : ""), box = $("placing"); if (this.memo.placing === key) return; this.memo.placing = key; box.replaceChildren();
@@ -81,8 +89,12 @@ export class UI {
   }
   win_storage() { return this.win_inventory(true); }
   win_build() {
-    const g = this.g, w = el("div", "win"), t = el("div", "tiles"); w.append(this.head("Bauen"), this.tabs("build"), t);
-    for (const d of BUILDS) { const b = el("button"), lock = d.level > g.level; b.id = "build-" + d.id; b.disabled = lock; b.append(icon(d.id), el("b", "", d.name), el("small", "", lock ? "Ab Level " + d.level : d.info)); if (!lock) b.append(this.cost(d.cost)); b.onclick = () => { g.sound.play("Click", .5); g.select(d.id); }; t.append(b); }
+    const g = this.g, w = el("div", "win"), t = el("div", "tiles"); w.append(this.head("Bauen"), this.tabs("build"));
+    if (g.plan) { const p = el("div", "planbar"), add = (id, t, a, f) => { const b = el("button", "", t); b.id = id; b.setAttribute("aria-label", a); b.onclick = () => { f(); this.draw(); $(id)?.focus(); }; p.append(b); }; p.append(el("span", "", `Sammelliste: ${g.plan.n}x ${buildOf[g.plan.id].name}`)); add("plan-less", "−", "Eins weniger", () => g.setPlan(g.plan.id, Math.max(1, g.plan.n - 1))); add("plan-more", "+", "Eins mehr", () => g.setPlan(g.plan.id, g.plan.n + 1)); add("plan-off", "Entfernen", "Sammelliste entfernen", () => g.setPlan(null)); w.append(p); }
+    w.append(t);
+    for (const d of BUILDS) { const b = el("button"), lock = d.level > g.level; b.id = "build-" + d.id; b.disabled = lock; b.append(icon(d.id), el("b", "", d.name), el("small", "", lock ? "Ab Level " + d.level : d.info)); if (!lock) b.append(this.cost(d.cost)); const pin = () => { g.setPlan(d.id); g.sound.play("Click", .5); };
+      b.onclick = () => { if (g.affords(d.cost)) { g.sound.play("Click", .5); g.select(d.id); } else { pin(); this.close(); this.toast("Links steht, was dir noch fehlt", d.id); } };
+      const box = el("div", "tile"), on = g.plan?.id === d.id, m = el("button", "pin" + (on ? " on" : ""), on ? "Auf der Sammelliste" : "Auf die Sammelliste"); m.id = "pin-" + d.id; m.disabled = lock; m.setAttribute("aria-pressed", on); m.onclick = () => { if (on) g.setPlan(null); else pin(); this.draw(); $("pin-" + d.id)?.focus(); }; box.append(b, m); t.append(box); }
     return w;
   }
   tabs(on) { const t = el("nav", "tabs"); for (const [m, n] of [["build", "Bauen"], ["remove", "Zurückbauen"]]) { const b = el("button", m === on ? "on" : "", n); b.id = "tab-" + m; b.setAttribute("aria-pressed", m === on); b.onclick = () => { this.mode = m; this.draw(); }; t.append(b); } return t; }

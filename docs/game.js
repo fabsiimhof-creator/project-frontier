@@ -63,7 +63,7 @@ export class Game {
   reset() {
     this.inv = Array(32).fill(null); this.level = 1; this.xp = 0; this.count = {}; this.hot = 0; this.stamina = 100; this.hour = 9; this.clock = 9;
     this.x = 0; this.y = 0; this.z = this.t.height(0, 0); this.vz = 0; this.vx = this.vy = 0; this.yaw = 30; this.pitch = -4; this.ground = true;
-    this.placing = ""; this.placeYaw = 0; this.swing = -1; this.reach = -1; this.shake = 0; this.walk = 0; this.stepD = 0; this.idle = 0; this.sway = [0, 0]; this.auto = 0; this.focus = null; this.storage = null;
+    this.placing = ""; this.plan = null; this.planDone = false; this.placeYaw = 0; this.swing = -1; this.reach = -1; this.shake = 0; this.walk = 0; this.stepD = 0; this.idle = 0; this.sway = [0, 0]; this.auto = 0; this.focus = null; this.storage = null;
   }
 
   // ================================================================ Haende (eigene Szene, liegt immer vor der Welt)
@@ -366,7 +366,7 @@ export class Game {
     const d = buildOf[this.placing]; this.#updateGhost(); const bad = m => { this.say(m); this.sound.play("Error", .6); };
     if (this.spot.error) return bad(ERRORS[this.spot.error]); if (!payAll(this.stock(), d.cost)) return bad("Dir fehlt Material");
     const p = { id: d.id, at: [...this.spot.at], yaw: this.spot.yaw, open: false }; if (d.storage) p.store = Array(d.storage).fill(null);
-    this.addPiece(p, (d.h[0] > 160 ? 2 : 1) * (this.held()?.id === "WoodHammer" ? .7 : 1.3)); this.latest = p; this.tally("Build." + d.id); this.swingLen = .6; this.swing = 0; this.struck = true; this.gainXp(d.xp); this.auto = Math.max(this.auto, 80); this.ui.dirty = true;
+    this.addPiece(p, (d.h[0] > 160 ? 2 : 1) * (this.held()?.id === "WoodHammer" ? .7 : 1.3)); this.latest = p; if (this.plan?.id === d.id) this.setPlan(d.id, this.plan.n - 1); this.tally("Build." + d.id); this.swingLen = .6; this.swing = 0; this.struck = true; this.gainXp(d.xp); this.auto = Math.max(this.auto, 80); this.ui.dirty = true;
     if (d.snap === "free" && !this.affords(d.cost)) this.cancel();
   }
   addPiece(p, build = 0) {
@@ -390,6 +390,16 @@ export class Game {
   }
   /** Zuletzt gesetztes Bauteil zuruecknehmen: volles Material, dafuer auch die XP zurueck. */
   undo() { const p = this.latest; if (!p) return; const d = buildOf[p.id]; if (this.dismantle(p, true)) { this.xp = Math.max(0, this.xp - d.xp); this.tally("Build." + d.id, -1); } }
+  // ---- Sammelliste: ein Bauteil merken und sehen, was noch fehlt
+  setPlan(id, n = 1) { this.plan = id && n > 0 ? { id, n: Math.min(20, n) } : null; this.planDone = false; }
+  /** Zeilen fuer die Sammelliste. Bausaetze werden in ihre Zutaten zerlegt. */
+  planRows() {
+    const need = {}, make = []; if (!this.plan) return { rows: [], make };
+    for (const [id, k] of Object.entries(buildOf[this.plan.id].cost)) { const kit = /Kit$/.test(id) ? recipeOf["R." + (id === "CampKit" ? "Camp" : "Workbench")] : null, n = k * this.plan.n; if (!kit) { need[id] = (need[id] || 0) + n; continue; } const miss = n - this.have(id); if (miss > 0) { make.push(id); for (const [i, c] of Object.entries(kit.cost)) need[i] = (need[i] || 0) + c * miss; } }
+    const per = this.bench() ? 6 : 4, HINT = { Wood: "Bäume fällen", Stone: "am Boden oder aus Felsen", Fiber: "hohe gelbe Gräser", Branch: "liegen am Waldboden" };
+    const rows = Object.entries(need).map(([id, n]) => { const have = this.have(id), miss = Math.max(0, n - have); return { id, n, have: Math.min(have, n), miss, hint: !miss ? "" : id === "Plank" ? `${Math.ceil(miss / per)} Holz extra, dann herstellen${this.ui.touch ? "" : " (I)"}` : HINT[id] ?? "" }; });
+    return { rows, make };
+  }
   startWreck() { this.cancel(); this.wreck = true; this.ui.close(); }
   #mark() {
     const p = this.wreck && !this.menu ? this.focus?.piece : null; if (p === this.marked) return; this.marked = p; this.markG ??= new THREE.Group(); this.markG.clear(); this.w.scene.add(this.markG); if (!p) return;
@@ -446,7 +456,7 @@ export class Game {
   state() {
     const gone = l => l.flatMap((s, i) => s.gone ? [i] : []), hurt = l => Object.fromEntries(l.flatMap((s, i) => s.hp ? [[i, Math.round(s.hp)]] : []));
     const wild = this.t.trees.slice(0, this.wild), own = this.t.trees.slice(this.wild), r1 = n => Math.round(n * 10) / 10, when = l => Object.fromEntries(l.flatMap((s, i) => s.gone && s.back ? [[i, s.cared ? -r1(s.back) : r1(s.back)]] : []));
-    return { v: 1, at: Date.now(), clock: this.clock, vil: this.village.save(), pickBack: when(this.t.pickups), treeBack: when(wild), young: Object.fromEntries(wild.flatMap((t, i) => t.born !== undefined && !t.gone ? [[i, r1(t.born)]] : [])), own: own.filter(t => !t.gone).map(t => [Math.round(t.x), Math.round(t.y), r1(t.born ?? -999), Math.round(t.full * 100) / 100, Math.round(t.yaw)]), pos: [this.x, this.y, this.z, this.yaw, this.pitch].map(n => Math.round(n * 10) / 10), hour: this.hour, stamina: this.stamina, hot: this.hot, sens: this.sens, inv: this.inv, level: this.level, xp: this.xp, count: this.count,
+    return { v: 1, at: Date.now(), clock: this.clock, vil: this.village.save(), plan: this.plan, pickBack: when(this.t.pickups), treeBack: when(wild), young: Object.fromEntries(wild.flatMap((t, i) => t.born !== undefined && !t.gone ? [[i, r1(t.born)]] : [])), own: own.filter(t => !t.gone).map(t => [Math.round(t.x), Math.round(t.y), r1(t.born ?? -999), Math.round(t.full * 100) / 100, Math.round(t.yaw)]), pos: [this.x, this.y, this.z, this.yaw, this.pitch].map(n => Math.round(n * 10) / 10), hour: this.hour, stamina: this.stamina, hot: this.hot, sens: this.sens, inv: this.inv, level: this.level, xp: this.xp, count: this.count,
       trees: gone(wild), rocks: gone(this.t.boulders), picks: gone(this.t.pickups), treeHp: hurt(wild), rockHp: hurt(this.t.boulders), pieces: this.w.pieces, drops: this.drops.map(({ id, n, at, yaw }) => ({ id, n, at, yaw })) };
   }
   save(tell) {
@@ -463,7 +473,7 @@ export class Game {
     const off = (l, ids) => ids.forEach(i => { if (l[i]) l[i].gone = true; }), hp = (l, m) => Object.entries(m).forEach(([i, h]) => { if (l[i]) l[i].hp = h; });
     off(this.t.trees, s.trees); off(this.t.boulders, s.rocks); off(this.t.pickups, s.picks); hp(this.t.trees, s.treeHp); hp(this.t.boulders, s.rockHp);
     // Spielstaende von frueher haben noch keine Zeiten: dann waechst alles nach und nach wieder.
-    this.clock = s.clock ?? s.hour; const back = (l, m, lo, hi) => l.forEach((o, i) => { if (!o.gone) return; const b = m?.[i]; o.back = b === undefined ? this.clock + rnd(lo, hi) : Math.abs(b); if (b < 0) o.cared = true; });
+    if (buildOf[s.plan?.id]) this.setPlan(s.plan.id, s.plan.n); this.clock = s.clock ?? s.hour; const back = (l, m, lo, hi) => l.forEach((o, i) => { if (!o.gone) return; const b = m?.[i]; o.back = b === undefined ? this.clock + rnd(lo, hi) : Math.abs(b); if (b < 0) o.cared = true; });
     back(this.t.pickups, s.pickBack, 6, 48); back(this.t.trees, s.treeBack, 24, 120);
     for (const [i, b] of Object.entries(s.young ?? {})) { const t = this.t.trees[i]; if (t && !t.gone) { t.full = t.s; t.born = b; t.s *= .09; } }
     for (const t of this.t.trees) if (t.gone) this.addStump(t); for (const p of this.t.pickups) if (p.gone && p.v === 3) this.w.bareBushes.push({ ...p, gone: false, of: p });

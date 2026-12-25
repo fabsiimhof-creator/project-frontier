@@ -200,7 +200,7 @@ export class World {
         vec3 dc=mix(texture2D(tDirt,vMapUv).rgb,texture2D(tDirt,vMapUv*.27).rgb,.35);
         float e=(dc.g-gc.g)*1.6;
         gc=mix(gc,dc,smoothstep(.15,.85,vS.r+e));gc=mix(gc,texture2D(tRock,vMapUv*.8).rgb,vS.g);gc=mix(gc,texture2D(tShore,vMapUv).rgb,vS.b);
-        diffuseColor.rgb*=gc*vS.a*(1.-.38*uWet);`).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,uWet);");
+        diffuseColor.rgb*=gc*vS.a*(1.-.30*uWet);`).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.80,uWet);");
     };
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; this.scene.add(mesh);
   }
