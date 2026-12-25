@@ -4,6 +4,7 @@ import { Assets, World, time } from "./world.js";
 import { Terrain } from "./logic.js";
 import { Game } from "./game.js";
 import { UI } from "./ui.js";
+import * as account from "./account.js";
 
 const $ = id => document.getElementById(id), canvas = $("view"), ui = new UI();
 const status = t => { $("status").textContent = t; };
@@ -41,7 +42,14 @@ async function boot() {
   const fullscreen = canFs ? () => { try { const r = (document.fullscreenElement ?? document.webkitFullscreenElement) ? fsOff.call(document) : fsOn.call(el); r?.catch?.(() => {}); } catch { /* hier nicht erlaubt */ } } : null;
   // iPad und iPhone halten den Ton an, wenn die App gewechselt wird
   addEventListener("pointerdown", () => { const c = game.sound.ctx; if (c && c.state !== "running") c.resume().catch(() => {}); }, true);
-  ui.bind(game, { grab, release, fullscreen, quality: n => { quality = ui.ipad ? 1.4 : ui.touch ? 1.25 : 1.6; slow = frames = 0; setLevel(n); resize(); }, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud) await game.cloud.write(""); location.reload(); } });
+  const label = () => { $("account").textContent = game.cloud?.name ? `Angemeldet: ${game.cloud.name}` : "Auf iPad oder PC weiterspielen"; };
+  const localSave = () => { if (game.running) game.save(); return Game.local(); };
+  /** Anmelden und mit dem gewaehlten Spielstand weitermachen. */
+  const login = async (acc, chosen) => {
+    account.remember(acc); game.cloud = new account.Cloud(acc); if (chosen) { await game.cloud.write(JSON.stringify(chosen), true); restarting = game.wiped = true; try { localStorage.setItem("frontier-save-1", JSON.stringify(chosen)); } catch { /* kommt aus dem Netz */ } location.reload(); return; }
+    ui.choice = null; label(); ui.draw(); ui.toast("Angemeldet als " + acc.name);
+  };
+  ui.bind(game, { grab, release, fullscreen, label, localSave, login, quality: n => { quality = ui.ipad ? 1.4 : ui.touch ? 1.25 : 1.6; slow = frames = 0; setLevel(n); resize(); }, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud?.name) { account.remember(null); game.cloud = null; } else if (game.cloud) await game.cloud.write(""); location.reload(); } });
 
   canvas.addEventListener("pointerdown", e => {
     if (!game.running || ui.mode || ui.touch) return; e.preventDefault();
@@ -54,9 +62,9 @@ async function boot() {
   addEventListener("contextmenu", e => e.preventDefault());
   addEventListener("wheel", e => { if (!game.running || ui.mode) return; const d = Math.sign(e.deltaY); if (game.placing) game.turn(d); else { game.hot = (game.hot + d + 8) % 8; game.swing = -1; } }, { passive: true });
   addEventListener("keydown", e => {
-    if (!game.running || e.repeat) return; const c = e.code;
+    if (!game.running || e.repeat) return; const c = e.code; if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
     if (["Space", "Tab", "ArrowUp", "ArrowDown"].includes(c) && !ui.mode) e.preventDefault();
-    if (ui.mode) { const m = ui.mode; if (c === "Escape" || c === "KeyP" || (c === "KeyI" && (m === "inventory" || m === "storage")) || (c === "KeyE" && m === "storage") || (c === "KeyB" && m === "build") || (c === "KeyV" && m === "remove") || (c === "KeyM" && m === "map") || (c === "KeyT" && m === "village") || (c === "KeyU" && m === "updates")) { if (m === "help" || m === "settings") { ui.mode = "pause"; ui.draw(); } else ui.close(); } return; }
+    if (ui.mode) { const m = ui.mode; if (c === "Escape" || c === "KeyP" || (c === "KeyI" && (m === "inventory" || m === "storage")) || (c === "KeyE" && m === "storage") || (c === "KeyB" && m === "build") || (c === "KeyV" && m === "remove") || (c === "KeyM" && m === "map") || (c === "KeyT" && m === "village") || (c === "KeyU" && m === "updates")) { if (m === "help" || m === "settings" || m === "account") { ui.mode = "pause"; ui.draw(); } else ui.close(); } return; }
     game.keys.add(c);
     if (c === "Escape" || c === "KeyP") { if (game.placing || game.wreck) game.cancel(); else ui.open("pause"); }
     else if (c === "KeyI") ui.open("inventory"); else if (c === "KeyB") ui.open("build"); else if (c === "KeyV") ui.open("remove"); else if (c === "KeyM") ui.open("map"); else if (c === "KeyT") ui.open("village"); else if (c === "KeyU") ui.open("updates"); else if (c === "KeyE") game.interact(); else if (c === "KeyX") game.dismantle(); else if (c === "KeyR" && game.placing) game.turn(buildOfSnapFree(game) ? 6 : 1); else if (c === "Space") game.jump = true;
@@ -64,7 +72,7 @@ async function boot() {
   });
   const buildOfSnapFree = g => ["Camp", "Workbench", "Cabin", "Storehouse"].includes(g.placing);
   addEventListener("keyup", e => game.keys.delete(e.code)); addEventListener("blur", () => { game.keys.clear(); game.hold = false; });
-  addEventListener("pagehide", () => { if (!restarting) game.save(); }); document.addEventListener("visibilitychange", () => { if (document.hidden && !restarting) game.save(); });
+  addEventListener("pagehide", () => { if (!restarting) game.save(); }); document.addEventListener("visibilitychange", () => { if (document.hidden && !restarting) { game.save(); game.cloud?.flush?.(); } });
 
   // ---- Titelbild: ruhige Fahrt ueber die Lichtung
   let last = performance.now(), t0 = last; game.hour = 17.1;
@@ -82,7 +90,10 @@ async function boot() {
 
   let save = Game.local(); $("load").hidden = true; $("play").hidden = false; $("play").textContent = save ? "Weiterspielen" : "Spielen"; status(ui.touch ? "Links laufen, rechts wischen zum Umsehen" : "W A S D laufen, Maus umsehen, E sammeln");
   $("hint").textContent = ui.touch ? ui.ipad ? "Tipp: über Teilen „Zum Home-Bildschirm“ läuft es im Vollbild wie eine App." : "Am besten im Querformat." : "ESC öffnet das Menü mit der ganzen Steuerung.";
-  const cloud = cloudSave().then(c => { game.cloud = c; if (c?.saved && !game.running && c.saved.at > (save?.at ?? 0)) { save = c.saved; $("play").textContent = "Weiterspielen"; } });
+  const acc = account.remembered(); $("account").hidden = !account.available(); $("account").onclick = () => { ui.choice = null; ui.open("account"); };
+  if (acc) { game.cloud = new account.Cloud(acc); $("play").disabled = true; Promise.race([account.pull(acc), new Promise((_, no) => setTimeout(no, 6000))]).then(s => { if (s && s.at > (save?.at ?? 0)) { save = s; $("play").textContent = "Weiterspielen"; } }, () => ui.toast("Offline: du spielst mit dem Stand von diesem Gerät")).finally(() => { $("play").disabled = false; }); }
+  label();
+  const cloud = acc ? null : cloudSave().then(c => { if (game.cloud) return; game.cloud = c; if (c?.saved && !game.running && c.saved.at > (save?.at ?? 0)) { save = c.saved; $("play").textContent = "Weiterspielen"; } });
   $("settings").hidden = false; $("settings").onclick = () => ui.open("settings");
   $("play").onclick = () => {
     game.sound.start().catch(() => {}); game.reset(); if (save) { try { game.restore(save); } catch (e) { console.error(e); } } game.sens = game.sound.vol.look ?? game.sens;
