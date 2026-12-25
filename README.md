@@ -40,7 +40,3 @@ WASD laufen, Maus umsehen, Umschalt rennen, Leertaste springen, E sammeln und be
 | `ui.js`, `style.css` | Anzeige und Menüs |
 
 Der Spielstand liegt im Browser des Spielers (`localStorage`).
-
-## Spielstand auf mehreren Geräten (Name und Passwort)
-
-Braucht einen Firestore-Speicher bei Firebase. Regeln aus `firestore.rules` dort einfügen und die Projekt-ID in `docs/config.js` eintragen. Solange sie leer ist, bleibt die Anmeldung ausgeblendet. Name und Passwort verlassen das Gerät nie, gespeichert wird nur verschlüsselter Text.

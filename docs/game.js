@@ -425,7 +425,7 @@ export class Game {
   // ================================================================ Bild fuer Bild
   update(dt) {
     dt = Math.min(dt, .05); if (!this.menu || this.ui.live) time.value += dt;
-    if (this.running && !["pause", "help", "settings", "map", "updates", "account"].includes(this.ui.mode)) {
+    if (this.running && !["pause", "help", "settings", "map", "updates"].includes(this.ui.mode)) {
       const night = this.hour < 5 || this.hour > 21; const step = dt * 24 / 1440 * (night ? 1.6 : .95); this.hour = (this.hour + step) % 24; this.clock += step; this.growT = (this.growT ?? 0) - dt; if (this.growT <= 0) { this.growT = 1; this.#regrow(); } this.village.update(dt); this.animals.update(dt);
       this.nearTick = (this.nearTick ?? 0) - dt; if (this.nearTick <= 0 || !this.nearTrees) { this.nearTick = .3; this.nearTrees = this.t.trees.filter(t => !t.gone && Math.abs(t.x - this.x) < 900 && Math.abs(t.y - this.y) < 900); }
       if (!this.menu) { this.#walk(dt); if (this.hold && !this.placing && !this.wreck) this.hit(); } else { this.vx = this.vy = 0; }

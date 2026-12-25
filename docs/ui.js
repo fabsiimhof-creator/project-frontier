@@ -4,7 +4,6 @@ import { itemOf, buildOf, nameOf, moveSlot, xpNeed, ERRORS } from "./logic.js";
 
 import { JOBS } from "./village.js";
 import { NEXT, LATER, DONE } from "./updates.js";
-import * as account from "./account.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls = "", text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -130,29 +129,6 @@ export class UI {
     for (const [t, k, a] of [["−", .5, "Verkleinern"], ["+", 2, "Vergrößern"]]) { const b = el("button", "", t); b.setAttribute("aria-label", a); b.onclick = () => { g.map.zoom = Math.min(8, Math.max(1, g.map.zoom * k)); draw(); }; z.append(b); }
     c.setAttribute("role", "img"); c.setAttribute("aria-label", "Karte mit deinem Standort und deinem Dorf"); c.onwheel = e => { g.map.zoom = Math.min(8, Math.max(1, g.map.zoom * (e.deltaY < 0 ? 2 : .5))); draw(); }; draw(); w.append(h, c, z, el("p", "note", "Orange: du. Blau: Bewohner. Das Spiel macht Pause, solange die Karte offen ist.")); return w;
   }
-  win_account() {
-    const g = this.g, w = el("div", "win small acc"), done = () => { if (g.running) { this.mode = "pause"; this.draw(); } else this.close(); }, button = (t, f, main) => { const b = el("button", main ? "main" : "", t); b.type = "button"; b.onclick = f; w.append(b); return b; }, back = () => button("Zurück", done);
-    w.append(el("h2", "", "Auf allen Geräten spielen"));
-    if (this.choice) { // Auf dem Geraet und im Netz liegt je ein Spielstand
-      const { acc, here, there } = this.choice, text = s => `Tag ${Math.floor((s.clock ?? s.hour) / 24) + 1}, Level ${s.level}, ${s.pieces.length} Bauteile`; w.append(el("p", "", "Es gibt zwei Spielstände. Mit welchem willst du weiterspielen? Der andere wird überschrieben."));
-      button(`Online: ${text(there)}`, () => this.act.login(acc, there), true); button(`Dieses Gerät: ${text(here)}`, () => this.act.login(acc, here)); button("Abbrechen", () => { this.choice = null; this.draw(); }); return w;
-    }
-    if (g.cloud?.name) {
-      w.append(el("p", "", `Angemeldet als ${g.cloud.name}. ${g.cloud.state === "error" ? "Die letzte Übertragung hat nicht geklappt, ich versuche es weiter." : "Dein Spielstand wird automatisch übertragen."}`)); const s = button("Jetzt übertragen", async () => { s.disabled = true; g.save(); await g.cloud.write(JSON.stringify(g.state()), true); this.toast(g.cloud.state === "ok" ? "Übertragen" : "Keine Verbindung"); this.draw(); }, true); s.disabled = !g.running;
-      button("Abmelden", () => { account.remember(null); g.cloud = null; this.act.label(); this.draw(); }); back(); return w;
-    }
-    w.append(el("p", "", "Gib auf jedem Gerät denselben Namen und dasselbe Passwort ein.")); const form = el("form"); form.style.cssText = "display:grid;gap:12px"; const field = (id, t, type, auto) => { const l = el("label", "", t), i = el("input"); l.htmlFor = id; Object.assign(i, { id, type, autocomplete: auto, maxLength: 60, autocapitalize: "none", spellcheck: false }); form.append(l, i); return i; };
-    const name = field("acc-name", "Name", "text", "username"), pass = field("acc-pass", "Passwort (mindestens 8 Zeichen)", "password", "current-password"), msg = el("p", "bad"), go = el("button", "main", "Anmelden"), neu = el("button", "", "Neu anlegen"); msg.setAttribute("role", "status"); neu.type = "button"; go.type = "submit"; form.append(msg, go, neu); w.append(form);
-    const run = async create => {
-      if (name.value.trim().length < 3) { msg.textContent = "Der Name braucht mindestens 3 Zeichen."; return; } if (pass.value.length < 8) { msg.textContent = "Das Passwort braucht mindestens 8 Zeichen."; return; }
-      go.disabled = neu.disabled = true; msg.textContent = "Einen Moment"; try {
-        const acc = await account.derive(name.value, pass.value), there = await account.pull(acc), here = this.act.localSave();
-        if (create && there) msg.textContent = "Das gibt es schon. Tippe auf Anmelden."; else if (!create && !there) msg.textContent = "Name oder Passwort stimmt nicht. Bist du neu hier, tippe auf Neu anlegen.";
-        else if (there && here && here.at !== there.at) { this.choice = { acc, here, there }; this.draw(); return; } else { await this.act.login(acc, there ?? here); return; }
-      } catch { msg.textContent = "Keine Verbindung zum Online-Speicher. Versuch es gleich noch einmal."; } go.disabled = neu.disabled = false;
-    };
-    form.onsubmit = e => { e.preventDefault(); run(false); }; neu.onclick = () => run(true); w.append(el("p", "", "Merk dir das Passwort gut, es lässt sich nicht zurücksetzen. Nimm keins, das du woanders benutzt.")); back(); return w;
-  }
   win_updates() {
     const w = el("div", "win small news"), part = (title, tag, items) => { const h = el("h3", "", title), u = el("ul"); if (tag) h.append(el("small", "", tag)); for (const t of items) u.append(el("li", "", t)); w.append(h, u); };
     w.append(el("h2", "", "Updates")); part("Update " + NEXT.version, "in Entwicklung", NEXT.items); part("Danach geplant", "", LATER); DONE.forEach((d, i) => part("Version " + d.version, i ? "" : "spielst du gerade", d.items));
@@ -160,7 +136,7 @@ export class UI {
   }
   win_pause() {
     const g = this.g, w = el("div", "win small"); w.append(el("h2", "", "Pause")); const add = (t, f) => { const b = el("button", "", t); b.onclick = f; w.append(b); };
-    add("Weiter", () => this.close()); if (this.touch && this.act.fullscreen) add("Vollbild an/aus", () => { this.act.fullscreen(); this.close(); }); add("Speichern", () => g.save(true)); if (account.available()) add(g.cloud?.name ? `Angemeldet: ${g.cloud.name}` : "Auf iPad oder PC weiterspielen", () => { this.choice = null; this.mode = "account"; this.draw(); }); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Updates", () => { this.mode = "updates"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
+    add("Weiter", () => this.close()); if (this.touch && this.act.fullscreen) add("Vollbild an/aus", () => { this.act.fullscreen(); this.close(); }); add("Speichern", () => g.save(true)); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Updates", () => { this.mode = "updates"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
     return w;
   }
   win_settings() {
