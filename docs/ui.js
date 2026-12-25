@@ -42,7 +42,7 @@ export class UI {
     const g = this.g, box = $("plan"); box.hidden = !g.plan || !!this.mode; if (box.hidden) return; const now = performance.now(); if (now - (this.planT ?? -999) < 250 && this.planId === g.plan) return; this.planT = now; this.planId = g.plan;
     const { rows, make } = g.planRows(), d = buildOf[g.plan.id], done = rows.every(r => !r.miss), key = JSON.stringify([g.plan, rows, make]); if (done && !make.length && !g.planDone) { g.planDone = true; this.toast(`Alles da für: ${d.name}`, d.id); g.sound.play("Craft", .6); } if (!done) g.planDone = false;
     if (this.memo.plan === key) return; this.memo.plan = key; box.replaceChildren(); const h = el("header"); h.append(icon(d.id), el("span", "", (g.plan.n > 1 ? g.plan.n + "x " : "") + d.name)); box.append(h);
-    for (const r of rows) { const l = el("div"); l.append(icon(r.id), el("span", r.miss ? "" : "ok", nameOf(r.id)), el("b", r.miss ? "" : "ok", `${r.have}/${r.n}`)); if (r.hint) l.append(el("small", "", r.hint)); box.append(l); }
+    for (const r of rows) { const l = el("div"); l.append(icon(r.id), el("span", r.miss ? "" : "ok", nameOf(r.id)), el("b", r.miss ? "no" : "ok", `${r.have}/${r.n}`)); if (r.hint) l.append(el("small", "", r.hint)); box.append(l); }
     if (done) box.append(el("p", "", make.length ? `Alles da: ${nameOf(make[0])} herstellen${this.touch ? "" : " (I)"}` : `Alles da: jetzt bauen${this.touch ? "" : " (B)"}`));
   }
   /** Leiste im Rueckbau-Modus. */
