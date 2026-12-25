@@ -75,6 +75,7 @@ export class Assets {
       return new THREE.MeshStandardMaterial({ map: tex[n + "_D"] ?? null, normalMap: tex[n + "_N"] ?? null, vertexColors: true, roughness: rough[n] ?? .92, metalness: 0 });
     });
     for (const m of models) this.#model(m);
+    this.#bed();
     return world[0];
   }
 
@@ -91,6 +92,24 @@ export class Assets {
     m.g.forEach(([, start, len], i) => g.addGroup(start, len, i));
     g.computeBoundingSphere();
     this.geo[m.id] = g; this.boxes[m.id] = m.b; this.lists[m.id] = m.g.map(([mat]) => this.mat[mat]);
+  }
+
+  /** Bett: Holzrahmen, Matratze, Decke und Kissen mit runden Kanten. */
+  #bed() {
+    const parts = [], add = (mat, [x, y, z], [w, h, d], r, col, puff = 0) => {
+      const n = r ? 8 : 1, g = new THREE.BoxGeometry(w, h, d, n, n, n), p = g.attributes.position, nn = g.attributes.normal, uv = g.attributes.uv, v = new V3(), i = new V3();
+      for (let k = 0; k < p.count; k++) {
+        const f = Math.floor(k / (p.count / 6)); uv.setXY(k, uv.getX(k) * (f < 2 ? d : w), uv.getY(k) * (f === 2 || f === 3 ? d : h));
+        if (r) { v.fromBufferAttribute(p, k); i.set(Math.max(-w / 2 + r, Math.min(w / 2 - r, v.x)), Math.max(-h / 2 + r, Math.min(h / 2 - r, v.y)), Math.max(-d / 2 + r, Math.min(d / 2 - r, v.z))); v.sub(i); if (v.lengthSq() > 1e-9) { v.normalize(); nn.setXYZ(k, v.x, v.y, v.z); v.multiplyScalar(r).add(i); } else v.add(i); const e = Math.cos(v.x / w * 2.9) * Math.cos(v.z / d * 2.9); p.setXYZ(k, v.x, v.y + (v.y > 0 ? puff * e : 0), v.z); }
+      }
+      g.translate(x, y, z); parts.push({ g, mat, col });
+    }, V3 = THREE.Vector3, W = [.78, .72, .66], D = [.60, .55, .50];
+    for (const x of [-.98, .98]) for (const z of [-.47, .47]) add(7, [x, x < 0 ? .42 : .30, z], [.09, x < 0 ? .84 : .60, .09], 0, D);
+    for (const z of [-.47, .47]) add(7, [0, .27, z], [1.9, .15, .05], 0, W); for (const y of [.36, .52, .68]) add(7, [-.98, y, 0], [.045, .13, .88], 0, W); add(7, [.98, .40, 0], [.045, .22, .88], 0, W); add(7, [0, .24, 0], [1.9, .04, .9], 0, D);
+    add(11, [0, .35, 0], [1.88, .20, .87], .07, [2.1, 2.0, 1.75], .02); add(11, [.24, .41, 0], [1.38, .15, .95], .06, [1.5, .52, .34], .035); add(11, [-.40, .485, 0], [.16, .05, .93], .024, [2.3, 2.2, 1.95]); add(11, [-.72, .50, 0], [.36, .15, .62], .07, [2.6, 2.5, 2.25], .04);
+    const out = { position: [], normal: [], color: [], uv: [], sway: [] }, idx = [], groups = []; for (const mat of [7, 11]) { const start = idx.length; for (const q of parts) { if (q.mat !== mat) continue; const b = out.sway.length, a = q.g.attributes; out.position.push(...a.position.array); out.normal.push(...a.normal.array); out.uv.push(...a.uv.array); for (let k = 0; k < a.position.count; k++) { out.color.push(...q.col); out.sway.push(0); } for (const i of q.g.index.array) idx.push(i + b); } groups.push([start, idx.length - start]); }
+    const g = new THREE.BufferGeometry(); for (const [k, n] of [["position", 3], ["normal", 3], ["color", 3], ["uv", 2], ["sway", 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], n)); g.setIndex(idx); groups.forEach(([s, n], i) => g.addGroup(s, n, i)); g.computeBoundingSphere();
+    this.geo.Bed = g; this.lists.Bed = [this.mat[7], this.mat[11]]; this.boxes.Bed = [[0, 0, 24, 101, 50, 24, 1, 0, 0, 0, 1, 0], [-98, 0, 42, 4, 50, 42, 1, 0, 0, 0, 1, 0]];
   }
 
   mesh(id, material) {

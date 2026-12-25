@@ -210,7 +210,7 @@ export class Game {
     else if (f?.drop) this.prompt = `${E}${nameOf(f.drop.id)} x${f.drop.n} aufheben`;
     else if (f?.piece) {
       const d = buildOf[f.piece.id];
-      this.prompt = d.storage ? E + "Lager öffnen" : d.door ? E + (f.piece.open ? "Schließen" : "Öffnen") : d.bench ? E + "Werkbank benutzen" : d.fire ? E + "Rasten und speichern" : "";
+      this.prompt = d.storage ? E + "Lager öffnen" : d.door ? E + (f.piece.open ? "Schließen" : "Öffnen") : d.bench ? E + "Werkbank benutzen" : d.fire ? E + "Rasten und speichern" : d.bed ? E + (this.tired() ? "Schlafen bis zum Morgen" : "Bett, schlafen ab 18 Uhr") : "";
       if (held?.id === "WoodHammer" && !this.ui.touch) this.prompt += `${this.prompt ? "     " : ""}[X]  ${d.name} zurückbauen`;
     }
     if (held?.id === "Pinecone" && !this.prompt) this.prompt = this.ui.touch ? "Schlag: Fichte pflanzen" : "[Linke Maustaste]  Fichte pflanzen";
@@ -243,6 +243,7 @@ export class Game {
     else if (d.door) { this.reach = 0; p.open = !p.open; this.sound.play("Door", .8); }
     else if (d.bench) this.ui.open("inventory");
     else if (d.fire) { this.stamina = 100; this.save(true); }
+    else if (d.bed) this.sleep();
   }
   take(s) { s.gone = true; s.back = this.clock + REGROW[s.v] * rnd(.85, 1.3); if (s.v === 3) this.w.bareBushes.push({ ...s, gone: false, of: s }); this.w.markDirty(); }
   #built(x, y, r) { return this.w.pieces.some(p => Math.abs(p.at[0] - x) < r && Math.abs(p.at[1] - y) < r); }
@@ -263,6 +264,14 @@ export class Game {
     if (this.t.trees.length - this.wild >= 300) return no("Du hast schon 300 Bäume gepflanzt"); const s = this.inv[this.hot]; if (--s.n <= 0) this.inv[this.hot] = null; this.addTree(x, y, this.clock, rnd(.85, 1.15), rnd(0, 360)); this.reach = 0; this.sound.play("Step", .8); this.say("Fichte gepflanzt, in zwei Tagen ist sie groß", "Pinecone"); this.tally("Plant"); this.gainXp(4);
   }
   villageCenter() { const p = this.w.pieces; if (!p.length) return null; const f = p.find(q => buildOf[q.id].fire) ?? p[0]; return [f.at[0], f.at[1]]; }
+  tired() { return this.hour >= 18 || this.hour < 5; }
+  /** Bildschirm wird dunkel, die Uhr springt auf 6:30 Uhr am naechsten Morgen. */
+  sleep() {
+    if (this.sleeping) return; if (!this.tired()) { this.say("Du bist noch nicht müde. Schlafen kannst du ab 18 Uhr."); return; }
+    this.sleeping = true; this.cancel(); this.hold = false; this.keys.clear(); this.move = [0, 0]; this.menu = true; this.ui.night(true);
+    setTimeout(() => { const skip = (30.5 - this.hour) % 24; this.clock += skip; this.hour = 6.5; this.stamina = 100; this.tally("Sleep"); this.w.markDirty(); this.nearTick = 0; this.growT = 0; }, 1500);
+    setTimeout(() => { this.ui.night(false); this.menu = false; this.sleeping = false; this.ui.big(`Guten Morgen, Tag ${Math.floor(this.clock / 24) + 1}`); this.save(true); }, 2900);
+  }
   hit() {
     if (this.swing >= 0) return;
     if (this.inv[this.hot]?.id === "Pinecone") { this.hold = false; this.plant(); return; }
@@ -379,7 +388,7 @@ export class Game {
   /** Was ein Bauteil beim Rueckbau bringt: Bausaetze ganz, Baumaterial zur Haelfte. */
   refund(p, full) { const c = Object.entries(buildOf[p.id].cost); return Object.fromEntries(c.map(([id, n]) => [id, full || (c.length === 1 && n === 1) ? n : Math.floor(n / 2)]).filter(([, n]) => n)); }
   /** Leerer Text = darf zurueckgebaut werden. */
-  stuck(p) { return p.store?.some(Boolean) ? "Räume zuerst das Lager leer" : carries(this.w.pieces.indexOf(p), this.w.pieces) ? "Erst abbauen, was darauf steht" : ""; }
+  stuck(p) { return p.store?.some(Boolean) ? "Räume zuerst das Lager leer" : p.id === "Cabin" && this.w.pieces.some(o => o.id === "Bed" && Math.hypot(o.at[0] - p.at[0], o.at[1] - p.at[1]) < 230 && Math.abs(o.at[2] - p.at[2]) < 30) ? "Erst das Bett darin abbauen" : carries(this.w.pieces.indexOf(p), this.w.pieces) ? "Erst abbauen, was darauf steht" : ""; }
   dismantle(p = this.focus?.piece, full = false) {
     if (!p) return false; const why = this.stuck(p); if (why) { this.say(why); this.sound.play("Error", .6); return false; }
     const back = Object.entries(this.refund(p, full)), i = this.w.pieces.indexOf(p); this.w.pieces.splice(i, 1);

@@ -162,7 +162,9 @@ export const ERRORS = {
 export function place(d, q, pieces, terrain, hitsTree) {
   const out = { at: [...q.aim], yaw: q.yaw, snapped: false, error: "" };
   const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-  const taken = (at, yaw) => pieces.some(p => d2(p.at, at) < 1300 ** 2 && overlaps(d, at, yaw, buildOf[p.id], p.at, p.yaw));
+  // Betten passen auch in das fertige Holzhaus
+  const inCabin = (p, at) => { if (!d.bed || p.id !== "Cabin" || Math.abs(at[2] - p.at[2]) > 25) return false; const l = rotZ([at[0] - p.at[0], at[1] - p.at[1], 0], -p.yaw); return Math.abs(l[0]) < 185 && Math.abs(l[1]) < 135; };
+  const taken = (at, yaw) => pieces.some(p => d2(p.at, at) < 1300 ** 2 && !inCabin(p, at) && overlaps(d, at, yaw, buildOf[p.id], p.at, p.yaw));
   let best = 260;
   if (d.snap !== "free") for (const p of pieces) {
     if (d2(p.at, q.aim) > 900 ** 2) continue;

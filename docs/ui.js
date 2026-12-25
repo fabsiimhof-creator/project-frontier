@@ -37,6 +37,8 @@ export class UI {
     if (play) this.drawHot(); this.drawPlacing(play);
     if (this.touch) { $("touch").hidden = !play; $("t-rot").hidden = !g.placing; $("t-cancel").hidden = !g.placing && !g.wreck; this.set("t-cancel", g.placing ? "Abbruch" : "Fertig"); this.set("t-hit", g.placing ? "Setzen" : g.wreck ? "Abbauen" : "Schlag"); }
   }
+  /** Augen zu, Augen auf. */
+  night(on) { this.mode = on ? "sleep" : ""; $("night").classList.toggle("on", on); }
   slots() { this.hot = Array.from({ length: 8 }, (_, i) => { const s = el("div", "slot"); s.onpointerdown = () => { this.g.hot = i; this.g.swing = -1; }; $("hotbar").append(s); return s; }); }
   fillSlot(s, x, i, on) { const key = `${x?.id}|${x?.n}|${on}`; if (s.dataset.k === key) return; s.dataset.k = key; s.replaceChildren(); s.classList.toggle("on", !!on); if (i < 8) s.append(el("em", "", String(i + 1))); if (x) { s.append(icon(x.id)); if (x.n > 1) s.append(el("b", "", String(x.n))); } }
   drawHot() { this.hot.forEach((s, i) => this.fillSlot(s, this.g.inv[i], i, i === this.g.hot)); }

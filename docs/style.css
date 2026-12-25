@@ -36,6 +36,7 @@ button:disabled{opacity:.45;cursor:default}
 .slot.on{border:3px solid var(--amber)}.slot.drag{opacity:.35}
 .slot img{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);pointer-events:none}
 .slot b{position:absolute;right:6px;bottom:2px;font-size:16px;text-shadow:0 1px 3px #000,0 0 3px #000}.slot em{position:absolute;left:6px;top:1px;font-size:13px;font-style:normal;color:var(--muted)}
+#night{position:fixed;inset:0;background:#020403;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}#night.on{opacity:1}
 #toasts{position:fixed;right:18px;top:92px;display:grid;gap:7px;justify-items:end;pointer-events:none}
 #toasts div{display:flex;align-items:center;gap:9px;padding:6px 14px 6px 8px;background:rgba(15,22,17,.84);animation:in .18s}#toasts img{width:32px;height:32px}#toasts span{padding-left:6px}
 #big{position:fixed;left:0;right:0;top:21%;text-align:center;font:700 clamp(30px,5vw,50px)/1.1 Rokkitt,serif;text-shadow:0 2px 18px #000;pointer-events:none;transition:opacity .5s;opacity:0}
