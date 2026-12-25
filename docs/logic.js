@@ -46,11 +46,19 @@ export function pay(inv, cost) {
   for (const [id, n] of Object.entries(cost)) removeItem(inv, id, n);
   return true;
 }
+// Mehrere Vorraete zusammen (Beutel zuerst, dann Lagerhaeuser)
+export const haveAll = (invs, id) => invs.reduce((s, v) => s + countOf(v, id), 0);
+export const canPayAll = (invs, cost) => Object.entries(cost).every(([id, n]) => haveAll(invs, id) >= n);
+export function payAll(invs, cost) {
+  if (!canPayAll(invs, cost)) return false;
+  for (const [id, need] of Object.entries(cost)) { let n = need; for (const v of invs) { const k = Math.min(n, countOf(v, id)); if (k) { removeItem(v, id, k); n -= k; } } }
+  return true;
+}
 /** Liefert die hergestellte Menge oder 0. Das Inventar aendert sich nur bei Erfolg. */
-export function craft(inv, r, bench) {
-  const c = copy(inv), n = r.count + (bench ? r.bonus : 0);
-  if (!pay(c, r.cost) || addItem(c, r.out, n) > 0) return 0;
-  c.forEach((x, i) => { inv[i] = x; });
+export function craft(invs, r, bench) {
+  const all = invs.map(copy), c = all[0], n = r.count + (bench ? r.bonus : 0);
+  if (!payAll(all, r.cost) || addItem(c, r.out, n) > 0) return 0;
+  all.forEach((v, k) => v.forEach((x, i) => { invs[k][i] = x; }));
   return n;
 }
 export const xpNeed = level => 50 + 50 * level;

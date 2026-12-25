@@ -1,6 +1,6 @@
 // Oberflaeche: Anzeige, Fenster, Verschieben von Gegenstaenden, Touch-Tasten.
 import { RECIPES, BUILDS } from "./rules.js";
-import { itemOf, buildOf, nameOf, countOf, canPay, moveSlot, xpNeed, ERRORS } from "./logic.js";
+import { itemOf, buildOf, nameOf, moveSlot, xpNeed, ERRORS } from "./logic.js";
 
 import { JOBS } from "./village.js";
 import { NEXT, LATER, DONE } from "./updates.js";
@@ -46,11 +46,11 @@ export class UI {
   gain(items) { const c = el("div", "cost"); for (const [id, n] of Object.entries(items)) { const s = el("span"); s.title = nameOf(id); s.append(icon(id), "+" + n); c.append(s); } return c; }
   drawPlacing(play) {
     if (play && this.g.wreck) { this.drawWreck(); return; }
-    const g = this.g, d = play && g.placing ? buildOf[g.placing] : null, box = $("placing"), pay = d && canPay(g.inv, d.cost), text = d ? (g.spot?.error ? ERRORS[g.spot.error] : !pay ? "Dir fehlt Material" : g.spot?.snapped ? "Eingerastet" : "Freie Platzierung") : "", key = d ? d.id + text + JSON.stringify(g.inv) : "";
+    const g = this.g, d = play && g.placing ? buildOf[g.placing] : null, box = $("placing"), pay = d && g.affords(d.cost), text = d ? (g.spot?.error ? ERRORS[g.spot.error] : !pay ? "Dir fehlt Material" : g.spot?.snapped ? "Eingerastet" : "Freie Platzierung") : "", key = d ? d.id + text + Object.keys(d.cost).map(i => g.have(i)) : "";
     if (this.memo.placing === key) return; this.memo.placing = key; box.replaceChildren(); if (!d) return;
     const h = el("header"); h.append(el("span", "", d.name), this.cost(d.cost)); box.append(h, el("span", g.spot?.error || !pay ? "bad" : "ok", text)); if (!this.touch) box.append(el("small", "", "Linksklick bauen · R oder Mausrad drehen · Rechtsklick abbrechen · B Auswahl"));
   }
-  cost(cost) { const c = el("div", "cost"); for (const [id, n] of Object.entries(cost)) { const have = countOf(this.g.inv, id), s = el("span", have >= n ? "" : "no"); s.title = nameOf(id); s.append(icon(id), `${Math.min(have, 999)}/${n}`); c.append(s); } return c; }
+  cost(cost) { const c = el("div", "cost"); for (const [id, n] of Object.entries(cost)) { const have = this.g.have(id), s = el("span", have >= n ? "" : "no"); s.title = nameOf(id); s.append(icon(id), `${Math.min(have, 999)}/${n}`); c.append(s); } return c; }
 
   // ---- Fenster
   open(mode) { this.mode = mode; this.g.menu = true; this.g.hold = false; this.g.keys.clear(); if (mode !== "build") this.g.cancel(); this.act.release(); $("screen").hidden = false; this.sure = false; this.draw(); }
@@ -72,10 +72,10 @@ export class UI {
     const g = this.g, w = el("div", "win"), two = el("div", "two"), a = el("div"), b = el("div"); w.append(this.head(storage ? "Lagerhaus" : "Inventar"), two); two.append(a, b);
     a.append(el("h3", "", "Beutel"), this.grid(g.inv, 8, 32), el("h3", "", "Schnellleiste"), this.grid(g.inv, 0, 8), el("p", "note", this.hint()));
     if (storage) { b.append(el("h3", "", "Lagerplätze"), this.grid(g.storage.store, 0, g.storage.store.length, 6)); return w; }
-    const bench = g.bench(); b.append(el("h3", "", bench ? "Herstellen, Werkbank in der Nähe: mehr Planken" : "Herstellen"));
+    const bench = g.bench(); b.append(el("h3", "", bench ? "Herstellen, Werkbank in der Nähe: mehr Planken" : "Herstellen")); if (g.stock().length > 1) b.append(el("p", "far", "Material aus deinem Lagerhaus zählt mit."));
     for (const r of RECIPES) {
       const lock = r.level > g.level, row = el("div", "rec" + (lock ? " lock" : "")), mid = el("div"), n = r.count + (bench ? r.bonus : 0); mid.append(el("b", "", nameOf(r.out) + (n > 1 ? " x" + n : "")), lock ? el("div", "", "Ab Level " + r.level) : this.cost(r.cost)); row.append(icon(r.out), mid);
-      if (!lock) { const go = el("button", "", "Herstellen"); go.id = "make-" + r.out; go.disabled = !canPay(g.inv, r.cost); go.onclick = () => { g.make(r.id); this.draw(); $("make-" + r.out)?.focus(); }; row.append(go); } b.append(row);
+      if (!lock) { const go = el("button", "", "Herstellen"); go.id = "make-" + r.out; go.disabled = !g.affords(r.cost); go.onclick = () => { g.make(r.id); this.draw(); $("make-" + r.out)?.focus(); }; row.append(go); } b.append(row);
     }
     return w;
   }
@@ -137,6 +137,7 @@ export class UI {
     slide("vol-fx", "Schritte, Werkzeuge, Bauen", 0, 100, 5, snd.vol.fx, pct, v => snd.setVol("fx", v), test("Hammer"));
     slide("vol-nature", "Wald, Fluss und Feuer", 0, 100, 5, snd.vol.nature, pct, v => snd.setVol("nature", v), () => snd.start().catch(() => {}));
     const m = el("button", "", snd.vol.mute ? "Ton ist aus, einschalten" : "Ton ausschalten"); m.id = "vol-mute"; m.onclick = () => { snd.setVol("mute", !snd.vol.mute); m.textContent = snd.vol.mute ? "Ton ist aus, einschalten" : "Ton ausschalten"; }; w.append(m);
+    w.append(el("h3", "", "Grafik")); const q = el("div", "row pick"); ["Niedrig", "Mittel", "Hoch"].forEach((t, i) => { const k = el("button", g.w.level === i ? "on" : "", t); k.id = "gfx-" + i; k.setAttribute("aria-pressed", g.w.level === i); k.onclick = () => { snd.setVol("gfx", i); this.act.quality(i); this.draw(); $("gfx-" + i)?.focus(); }; q.append(k); }); w.append(q);
     w.append(el("h3", "", "Maus und Blick")); slide("look-speed", "Blick-Tempo", .02, .5, .02, g.sens, v => (v * 10).toFixed(1), v => { g.sens = v; snd.setVol("look", v); });
     const b = el("button", "", "Zurück"); b.onclick = () => { if (g.running) { this.mode = "pause"; this.draw(); } else this.close(); }; w.append(b); return w;
   }

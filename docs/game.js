@@ -1,10 +1,13 @@
 // Spielablauf: Spieler, Haende, Sammeln, Faellen, Bauen, Speichern.
 import * as THREE from "three";
 import { GOALS, TREE_HEIGHT, TRUNK_RADIUS } from "./rules.js";
-import { itemOf, recipeOf, buildOf, nameOf, addItem, canFit, canPay, pay, craft, countOf, moveSlot, xpNeed, rotZ, place, hitsCircle, carries, ERRORS, PLAY } from "./logic.js";
+import { itemOf, recipeOf, buildOf, nameOf, addItem, canFit, canPayAll, payAll, haveAll, craft, countOf, moveSlot, xpNeed, rotZ, place, hitsCircle, carries, ERRORS, PLAY } from "./logic.js";
 import { v3, rot, time } from "./world.js";
 import { Village } from "./village.js";
 import { WorldMap } from "./map.js";
+import { Post } from "./post.js";
+import { Weather } from "./weather.js";
+import { Animals } from "./animals.js";
 
 const PICK = [["Branch", 1], ["Stone", 2], ["Fiber", 2], ["Berry", 4], ["Mushroom", 2], ["Pinecone", 1]];
 /** Spielstunden bis zum Nachwachsen, je Sammelobjekt. */
@@ -32,6 +35,12 @@ export class Sound {
     await Promise.all(names.map(async n => { try { this.buf[n] = await this.ctx.decodeAudioData(await (await fetch(`audio/${n}.mp3`)).arrayBuffer()); } catch { /* ohne diesen Ton weiter */ } }));
     this.loops = {}; for (const n of ["ForestDay", "ForestNight", "River", "Fire"]) if (this.buf[n]) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n]; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.nature); s.start(); this.loops[n] = g; }
   }
+  /** Regen: gefiltertes Rauschen, braucht keine Datei. */
+  rain(v) {
+    if (!this.ctx || (!this.rainG && v < .01)) return;
+    if (!this.rainG) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0); let p = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; p = p * .86 + w * .14; d[i] = (p * 1.7 + w * .16) * (Math.random() < .0012 ? 2.4 : 1); } const s = c.createBufferSource(), f = this.rainF = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 6500; this.rainG = c.createGain(); this.rainG.gain.value = 0; s.buffer = b; s.loop = true; s.connect(f).connect(this.rainG).connect(this.nature); s.start(); }
+    this.rainG.gain.setTargetAtTime(v, this.ctx.currentTime, .4); this.rainF.frequency.setTargetAtTime(this.under ? 1100 : 6500, this.ctx.currentTime, .2);
+  }
   loop(n, v) { const g = this.loops?.[n]; if (g) g.gain.setTargetAtTime(v, this.ctx.currentTime, .3); }
   play(n, vol = 1, pan = 0) {
     this.last[n] = (this.last[n] || 0) + 1;
@@ -48,7 +57,7 @@ export class Game {
     Object.assign(this, { renderer, a: assets, t: terrain, w: world, ui });
     this.cam = new THREE.PerspectiveCamera(75, 1, .08, 700); this.cam.rotation.order = "YXZ";
     this.keys = new Set(); this.sound = new Sound(); this.sens = .12; this.move = [0, 0]; this.running = false; this.menu = true;
-    this.effects = []; this.actors = []; this.drops = []; this.wild = terrain.trees.length; this.village = new Village(this); this.map = new WorldMap(this); this.#hands(); this.#ghost(); this.reset();
+    this.effects = []; this.actors = []; this.drops = []; this.wild = terrain.trees.length; this.village = new Village(this); this.map = new WorldMap(this); this.post = new Post(renderer); this.weather = new Weather(this); this.animals = new Animals(this); this.#hands(); this.#ghost(); this.reset();
   }
 
   reset() {
@@ -66,15 +75,19 @@ export class Game {
     const add = (p, id) => { const m = this.a.mesh(id); m.castShadow = m.receiveShadow = false; m.frustumCulled = false; p.add(m); return m; };
     this.handR = add(this.right, "HandR"); this.gripR = add(this.right, "GripR"); this.handL = add(this.left, "HandL");
     this.tools = Object.fromEntries(["StoneHatchet", "StoneAxe", "WoodHammer"].map(id => { const m = add(this.right, id); v3(9.6, -2.7, 0, m.position); return [id, m]; }));
+    const t = this.torch = new THREE.Group(), stick = new THREE.Mesh(new THREE.CylinderGeometry(.017, .014, .44, 10), this.a.mat[7].clone()), wrap = new THREE.Mesh(new THREE.CylinderGeometry(.031, .024, .085, 12), this.a.mat[11].clone()); for (const m of [stick, wrap]) { m.material.vertexColors = false; m.material.color.set(m === wrap ? "#5a4a38" : "#a98d70"); } stick.position.y = .11; wrap.position.y = .34;
+    this.torchF = add(t, "Flame"); this.torchF.position.y = .33; t.add(stick, wrap); v3(9.6, -2.7, 0, t.position); this.right.add(t); this.vmFire = new THREE.PointLight(0xff9a48, 0, 3, 1.4); this.vm.add(this.vmFire);
   }
   #poseHands(dt) {
     const held = this.held(), tool = !!held?.time && (held.tree > 0 || held.rock > 0), speed = Math.hypot(this.vx, this.vy), walk = this.ground ? clamp(speed / 330, 0, 1.6) : 0;
     for (const [id, m] of Object.entries(this.tools)) m.visible = tool && held.id === id;
-    this.gripR.visible = tool; this.handR.visible = !tool;
+    const lit = held?.id === "Torch"; this.torch.visible = lit; this.gripR.visible = tool || lit; this.handR.visible = !(tool || lit);
+    const fl = .85 + .12 * Math.sin(time.value * 13) + .08 * Math.sin(time.value * 29 + 1); this.torchF.scale.set(.27, .30 * fl, .27); this.torchF.rotation.y = time.value * 2; this.vmFire.intensity = lit ? .55 * fl : 0; if (lit) { this.torchF.getWorldPosition(this.vmFire.position); this.vmFire.position.y += .1; }
+    const T = this.w.torch, a0 = this.yaw * Math.PI / 180; T.intensity = lit ? 36 * fl * (1.15 - .75 * (this.w.day ?? 0)) : 0; v3(this.x + Math.cos(a0) * 55 - Math.sin(a0) * 35, this.y + Math.sin(a0) * 55 + Math.cos(a0) * 35, this.z + 185, T.position);
     this.idle += dt; this.walk += dt * speed / 330 * 8.2;
     const by = Math.sin(this.walk * .5) * .9 * walk, bz = -Math.abs(Math.cos(this.walk * .5)) * 1.3 * walk + Math.sin(this.idle * 1.6) * .25;
     this.shake += -this.shake * Math.min(1, dt * 11);
-    let p = tool ? [33, 17, -19] : [34, 19, -24], r = tool ? [-4, -9, 8] : [16, -14, 10];
+    let p = tool ? [33, 17, -19] : lit ? [44, 25, -30] : [34, 19, -24], r = tool ? [-4, -9, 8] : lit ? [-14, -6, 14] : [16, -14, 10];
     if (this.swing >= 0) {
       const K = tool ? [[0, 0, 0, 0, 0, 0, 0], [.3, -7, 9, 13, 48, 14, 22], [.48, 13, -9, 1, -52, -20, -30], [.58, 11, -8, 0, -47, -18, -27], [1, 0, 0, 0, 0, 0, 0]] : [[0, 0, 0, 0, 0, 0, 0], [.25, -9, 3, 2, 4, 6, 0], [.48, 20, -9, 8, -6, -12, -14], [1, 0, 0, 0, 0, 0, 0]];
       const t = clamp(this.swing / this.swingLen, 0, 1), i = Math.max(0, K.findIndex(k => t <= k[0]) - 1), a0 = (t - K[i][0]) / (K[i + 1][0] - K[i][0]), a = i === 1 ? a0 * a0 : a0 * a0 * (3 - 2 * a0);
@@ -317,10 +330,14 @@ export class Game {
     const s = this.inv[i], e = { Berry: 25, Mushroom: 15 }[s?.id]; if (!e) return; if (this.stamina >= 99) { this.say("Deine Ausdauer ist voll"); return; }
     this.stamina = Math.min(100, this.stamina + e); if (--s.n <= 0) this.inv[i] = null; this.sound.play("Eat", .7);
   }
+  /** Beutel und alle Lagerhaeuser im Umkreis von 60 Metern. */
+  stock() { return [this.inv, ...this.w.pieces.filter(p => p.store && Math.hypot(p.at[0] - this.x, p.at[1] - this.y) < 6000).map(p => p.store)]; }
+  have(id) { return haveAll(this.stock(), id); }
+  affords(cost) { return canPayAll(this.stock(), cost); }
   bench() { return this.w.pieces.some(p => buildOf[p.id].bench && Math.hypot(p.at[0] - this.x, p.at[1] - this.y) < 450); }
   make(id) {
-    const r = recipeOf[id]; if (r.level > this.level) return; const n = craft(this.inv, r, this.bench());
-    if (!n) { this.say(canPay(this.inv, r.cost) ? "Kein Platz im Inventar" : "Dir fehlt Material"); this.sound.play("Error", .6); return; }
+    const r = recipeOf[id]; if (r.level > this.level) return; const n = craft(this.stock(), r, this.bench());
+    if (!n) { this.say(this.affords(r.cost) ? "Kein Platz im Inventar" : "Dir fehlt Material"); this.sound.play("Error", .6); return; }
     this.sound.play("Craft", .8); this.say(`+${n} ${nameOf(r.out)} hergestellt`, r.out); this.tally("Craft." + r.out, n);
     if (itemOf[r.out].tree > 0) { // neues Werkzeug in die Schnellleiste und in die Hand
       let i = this.inv.findLastIndex(s => s?.id === r.out); if (i >= 8) { const h = this.inv.findIndex((s, k) => k < 8 && !(itemOf[s?.id]?.tree > 0)); if (h >= 0) { moveSlot(this.inv, i, this.inv, h); i = h; } } if (i < 8) this.hot = i;
@@ -337,7 +354,7 @@ export class Game {
     if (!this.placing || this.menu) { this.ghost.visible = false; return; }
     const d = buildOf[this.placing], eye = this.eye(), dir = this.dir(), h = this.#ray(eye, dir, d.h[0] > 160 ? 1000 : 750), aim = h.dist < (d.h[0] > 160 ? 999 : 749) ? h.at : eye.map((e, i) => e + dir[i] * 480);
     this.spot = place(d, { eye, dir, aim, yaw: this.placeYaw, feet: [this.x, this.y, this.z] }, this.w.pieces, this.t, (def, at, yaw) => this.#treeIn(def, at, yaw));
-    const ok = !this.spot.error && canPay(this.inv, d.cost), key = this.placing + ok;
+    const ok = !this.spot.error && this.affords(d.cost), key = this.placing + ok;
     if (this.ghostId !== key) { this.ghostId = key; this.ghost.clear(); const m = this.gMat[ok ? 0 : 1]; this.ghost.add(this.a.mesh(d.id, m)); if (d.door) { const l = this.a.mesh(d.id + ".Leaf", m); v3(...d.hinge, l.position); this.ghost.add(l); } }
     v3(...this.spot.at, this.ghost.position); rot(0, this.spot.yaw, 0, this.ghost.quaternion); this.ghost.visible = true;
   }
@@ -347,10 +364,10 @@ export class Game {
   }
   put() {
     const d = buildOf[this.placing]; this.#updateGhost(); const bad = m => { this.say(m); this.sound.play("Error", .6); };
-    if (this.spot.error) return bad(ERRORS[this.spot.error]); if (!pay(this.inv, d.cost)) return bad("Dir fehlt Material");
+    if (this.spot.error) return bad(ERRORS[this.spot.error]); if (!payAll(this.stock(), d.cost)) return bad("Dir fehlt Material");
     const p = { id: d.id, at: [...this.spot.at], yaw: this.spot.yaw, open: false }; if (d.storage) p.store = Array(d.storage).fill(null);
     this.addPiece(p, (d.h[0] > 160 ? 2 : 1) * (this.held()?.id === "WoodHammer" ? .7 : 1.3)); this.latest = p; this.tally("Build." + d.id); this.swingLen = .6; this.swing = 0; this.struck = true; this.gainXp(d.xp); this.auto = Math.max(this.auto, 80); this.ui.dirty = true;
-    if (d.snap === "free" && !canPay(this.inv, d.cost)) this.cancel();
+    if (d.snap === "free" && !this.affords(d.cost)) this.cancel();
   }
   addPiece(p, build = 0) {
     const d = buildOf[p.id], g = new THREE.Group(), body = this.a.mesh(p.id); g.add(body); v3(...p.at, g.position); rot(0, p.yaw, 0, g.quaternion);
@@ -399,7 +416,7 @@ export class Game {
   update(dt) {
     dt = Math.min(dt, .05); if (!this.menu || this.ui.live) time.value += dt;
     if (this.running && !["pause", "help", "settings", "map", "updates"].includes(this.ui.mode)) {
-      const night = this.hour < 5 || this.hour > 21; const step = dt * 24 / 1440 * (night ? 1.6 : .95); this.hour = (this.hour + step) % 24; this.clock += step; this.growT = (this.growT ?? 0) - dt; if (this.growT <= 0) { this.growT = 1; this.#regrow(); } this.village.update(dt);
+      const night = this.hour < 5 || this.hour > 21; const step = dt * 24 / 1440 * (night ? 1.6 : .95); this.hour = (this.hour + step) % 24; this.clock += step; this.growT = (this.growT ?? 0) - dt; if (this.growT <= 0) { this.growT = 1; this.#regrow(); } this.village.update(dt); this.animals.update(dt);
       this.nearTick = (this.nearTick ?? 0) - dt; if (this.nearTick <= 0 || !this.nearTrees) { this.nearTick = .3; this.nearTrees = this.t.trees.filter(t => !t.gone && Math.abs(t.x - this.x) < 900 && Math.abs(t.y - this.y) < 900); }
       if (!this.menu) { this.#walk(dt); if (this.hold && !this.placing && !this.wreck) this.hit(); } else { this.vx = this.vy = 0; }
       if (!this.menu) this.#updateFocus();
@@ -409,17 +426,21 @@ export class Game {
     }
     for (const a of this.actors) this.#pose(a, dt); this.sway = this.sway.map(v => v * (1 - Math.min(1, dt * 8)));
     const fire = this.#fires(), e = this.eye(); v3(...e, this.cam.position); this.cam.rotation.set(this.pitch * Math.PI / 180, -(this.yaw + 90) * Math.PI / 180, 0);
-    if (this.running) { this.#updateGhost(); this.#mark(); } this.w.update(this.x, this.y, this.z, this.hour, false); this.w.sky.position.copy(this.cam.position); this.#poseHands(dt);
-    const day = this.w.day; this.sound.loop("ForestDay", .5 * day); this.sound.loop("ForestNight", .45 * (1 - day)); this.sound.loop("River", .5 * clamp(1 - Math.abs(this.x - this.t.riverX(this.y)) / 3600, 0, 1) ** 2); this.sound.loop("Fire", .6 * clamp(1 - fire / 1300, 0, 1));
+    if (this.running) { this.#updateGhost(); this.#mark(); } this.w.weather = this.weather.now; this.w.update(this.x, this.y, this.z, this.hour, false); this.weather.update(dt, time.value); this.w.sky.position.copy(this.cam.position); this.#poseHands(dt);
+    const day = this.w.day, wet = this.weather.now[0]; this.sound.under = this.weather.inside; this.sound.rain(this.running ? wet * .42 : 0); this.sound.loop("ForestDay", .5 * day * (1 - .75 * wet)); this.sound.loop("ForestNight", .45 * (1 - day)); this.sound.loop("River", .5 * clamp(1 - Math.abs(this.x - this.t.riverX(this.y)) / 3600, 0, 1) ** 2); this.sound.loop("Fire", .6 * clamp(1 - fire / 1300, 0, 1));
   }
   render() {
-    const r = this.renderer, q = this.cam.quaternion.clone().invert(); r.autoClear = false; r.clear(); r.render(this.w.scene, this.cam);
+    const r = this.renderer, q = this.cam.quaternion.clone().invert(), w = this.w, L = this.post.look;
+    if (!w.post) { r.setRenderTarget(null); r.autoClear = false; r.clear(); r.render(w.scene, this.cam); }
     if (this.running) {
       this.vmSun.position.copy(this.w.sun.position).sub(this.w.sun.target.position).applyQuaternion(q).normalize(); this.vmSun.color.copy(this.w.sun.color); this.vmSun.intensity = this.w.sun.intensity * .75; this.vmHemi.intensity = this.w.hemi.intensity * 1.25; this.vmHemi.position.set(0, 1, 0).applyQuaternion(q);
-      r.clearDepth(); r.render(this.vm, this.vmCam);
+      if (!w.post) { r.clearDepth(); r.render(this.vm, this.vmCam); }
     }
+    if (!w.post) return;
+    const [rain, mist, cover] = w.weather, clear = 1 - cover * cover; L.fogCol.value.copy(w.fogCol); L.sunCol.value.setRGB(1, .80 - .28 * w.dusk, .55 - .35 * w.dusk).multiplyScalar(Math.max(w.day * .8, w.dusk) * clear); L.dens.value = .0050 + .003 * rain; L.mist.value = mist; L.rain.value = Math.max(rain, cover > .8 ? cover - .8 : 0); L.night.value = 1 - w.day; L.shaft.value = w.night ? 0 : .34 * clear; this.post.sun.value.copy(w.sunDir);
+    this.post.render(w.scene, this.cam, this.running ? this.vm : null, this.vmCam);
   }
-  resize(w, h) { const a = w / h; this.cam.aspect = a; this.cam.fov = a < 1 ? 82 : 2 * Math.atan(Math.tan(Math.PI / 4) / Math.max(a, 1.5)) * 57.3 + 8; this.vmCam.aspect = a; this.vmCam.fov = a < 1 ? 78 : 58; this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); }
+  resize(w, h) { const a = w / h; this.cam.aspect = a; this.cam.fov = a < 1 ? 82 : 2 * Math.atan(Math.tan(Math.PI / 4) / Math.max(a, 1.5)) * 57.3 + 8; this.vmCam.aspect = a; this.vmCam.fov = a < 1 ? 78 : 58; this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); this.post.resize(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio()); }
 
   // ================================================================ Spielstand
   state() {

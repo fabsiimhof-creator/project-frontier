@@ -65,6 +65,7 @@ input[type=range]{width:100%;height:44px;margin:-6px 0 0;accent-color:var(--ambe
 @media(max-width:640px){.man{grid-template-columns:minmax(0,1fr)}}
 #news{position:fixed;left:18px;bottom:18px;z-index:4;padding:0 14px;font-size:15px;font-weight:500;background:rgba(15,22,17,.72)}#title{padding-bottom:84px}
 .news h3{margin:18px 0 6px;color:var(--paper);font-size:20px;font-weight:700}.news h3 small{color:var(--amber);font-size:15px;margin-left:8px}.news ul{margin:0;padding-left:20px}.news li{margin:3px 0}.news{gap:0!important}.news button{margin-top:20px}
+.pick button{flex:1;padding:0 6px}.pick .on{background:var(--amber);color:var(--ink);border-color:var(--amber)}p.far{margin:0 0 10px}
 /* Touch */
 #touch{position:fixed;inset:0;pointer-events:none}#touch button{pointer-events:auto;background:rgba(15,22,17,.66);min-width:72px;min-height:56px;padding:0 10px;font-size:15px}
 #stick{position:absolute;left:22px;bottom:92px;width:124px;height:124px;border-radius:50%;background:rgba(15,22,17,.45);border:1px solid var(--line);pointer-events:auto;touch-action:none}#stick i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(239,234,219,.6)}

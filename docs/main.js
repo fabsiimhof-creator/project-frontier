@@ -20,12 +20,13 @@ async function cloudSave() {
 
 async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.info.autoReset = true;
   const assets = new Assets(), data = await assets.load(p => { $("load").firstElementChild.style.width = p * 100 + "%"; });
   status("Wald wird gepflanzt"); await new Promise(r => setTimeout(r, 30));
   const terrain = new Terrain(data), world = new World(renderer, assets, terrain), game = new Game(renderer, assets, terrain, world, ui);
   let quality = ui.touch ? 1.25 : 1.6, slow = 0, frames = 0;
   const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer.setSize(innerWidth, innerHeight, false); game.resize(innerWidth, innerHeight); }; addEventListener("resize", resize); resize();
+  const setLevel = n => { world.setLevel(n); if (game.running) world.update(game.x, game.y, game.z, game.hour, true); }; setLevel(game.sound.vol.gfx ?? (ui.touch ? 0 : 2));
 
   // ---- Maus: gefangen, wenn der Browser es erlaubt, sonst mit gedrueckter rechter Taste umsehen
   let free = false; const locked = () => document.pointerLockElement === canvas;
@@ -34,7 +35,7 @@ async function boot() {
   document.addEventListener("pointerlockerror", () => { game.lockFails = (game.lockFails || 0) + 1; if (game.lockFails > 1 && !free) { free = true; ui.toast("Maus lässt sich hier nicht fangen: mit gedrückter rechter Taste umsehen"); } });
   document.addEventListener("pointerlockchange", () => { if (locked()) { game.lockFails = 0; } else if (game.running && !ui.mode && !free) ui.open("pause"); });
   let restarting = false; game.sens = game.sound.vol.look ?? game.sens;
-  ui.bind(game, { grab, release, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud) await game.cloud.write(""); location.reload(); } });
+  ui.bind(game, { grab, release, quality: n => { quality = ui.touch ? 1.25 : 1.6; slow = frames = 0; setLevel(n); resize(); }, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud) await game.cloud.write(""); location.reload(); } });
 
   canvas.addEventListener("pointerdown", e => {
     if (!game.running || ui.mode || ui.touch) return; e.preventDefault();
@@ -66,7 +67,9 @@ async function boot() {
     if (!game.running) { const a = (now - t0) / 1000; game.x = -900; game.y = -700; game.z = terrain.height(-900, -700) + 40; game.yaw = 58 + Math.sin(a * .06) * 14; game.pitch = 1; }
     game.update(dt); game.render(); ui.frame();
     // Zu langsam? Aufloesung stufenweise senken.
-    if (game.running && !document.hidden) { frames++; if (dt > 1 / 32) slow++; if (frames >= 150) { if (slow > 90 && quality > .7) { quality -= .25; resize(); } frames = slow = 0; } }
+    if (game.running && !document.hidden) { frames++; if (dt > 1 / 32) slow++; if (frames >= 150) { if (slow > 90) { // erst feinere Aufloesung opfern, dann die Grafikstufe, wenn der Spieler sie nicht selbst gewaehlt hat
+        if (Math.min(quality, devicePixelRatio) > (world.level ? 1.01 : .7)) { quality = Math.min(quality, devicePixelRatio) - .25; resize(); }
+        else if (world.level && game.sound.vol.gfx === undefined) { setLevel(world.level - 1); ui.toast("Grafik angepasst, damit es flüssig läuft"); } else if (quality > .7) { quality -= .15; resize(); } } frames = slow = 0; } }
     requestAnimationFrame(frame);
   };
   world.update(-900, -700, 0, game.hour, true); requestAnimationFrame(frame);

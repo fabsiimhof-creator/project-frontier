@@ -32,6 +32,9 @@ WASD laufen, Maus umsehen, Umschalt rennen, Leertaste springen, E sammeln und be
 | `game.js` | Spieler, Fällen, Bauen, Nachwachsen, Spielstand |
 | `village.js` | Bewohner und ihre Aufgaben |
 | `map.js` | Karte |
+| `weather.js` | Regen, Nebel, Funken, Glühwürmchen |
+| `animals.js` | Rehe und Hasen |
+| `post.js` | Bildeffekte: Sonnenstrahlen, Dunst, Schatten, Leuchten |
 | `updates.js` | Liste im Fenster „Updates“ |
 | `world.js` | Grafik, Wald, Himmel |
 | `ui.js`, `style.css` | Anzeige und Menüs |

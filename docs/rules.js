@@ -13,8 +13,10 @@ export const ITEMS = [
   { id: "WoodHammer", name: "Holzhammer", info: "Zerlegt große Felsen und baut schneller", max: 1, tree: 2, rock: 20, time: 0.75, xp: 0 },
   { id: "CampKit", name: "Lagerplatz", info: "Im Baumodus (B) aufstellen", max: 5, tree: 0, rock: 0, time: 0.8, xp: 0 },
   { id: "WorkbenchKit", name: "Werkbank", info: "Im Baumodus (B) aufstellen", max: 5, tree: 0, rock: 0, time: 0.8, xp: 0 },
+  { id: "Torch", name: "Fackel", info: "In die Hand nehmen: leuchtet in der Nacht", max: 5, tree: 0, rock: 0, time: 0.8, xp: 0 },
 ];
 export const RECIPES = [
+  { id: "R.Torch", out: "Torch", count: 1, bonus: 0, level: 1, xp: 8, cost: {"Branch":1,"Fiber":3} },
   { id: "R.StoneHatchet", out: "StoneHatchet", count: 1, bonus: 0, level: 1, xp: 20, cost: {"Branch":2,"Stone":2,"Fiber":3} },
   { id: "R.Plank", out: "Plank", count: 4, bonus: 2, level: 1, xp: 2, cost: {"Wood":1} },
   { id: "R.WoodHammer", out: "WoodHammer", count: 1, bonus: 0, level: 1, xp: 20, cost: {"Branch":2,"Wood":1,"Fiber":2} },
