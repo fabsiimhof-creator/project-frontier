@@ -24,9 +24,11 @@ async function boot() {
   const assets = new Assets(), data = await assets.load(p => { $("load").firstElementChild.style.width = p * 100 + "%"; });
   status("Wald wird gepflanzt"); await new Promise(r => setTimeout(r, 30));
   const terrain = new Terrain(data), world = new World(renderer, assets, terrain), game = new Game(renderer, assets, terrain, world, ui);
-  let quality = ui.touch ? 1.25 : 1.6, slow = 0, frames = 0;
+  let quality = ui.ipad ? 1.4 : ui.touch ? 1.25 : 1.6, slow = 0, frames = 0;
   const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer.setSize(innerWidth, innerHeight, false); game.resize(innerWidth, innerHeight); }; addEventListener("resize", resize); resize();
-  const setLevel = n => { world.setLevel(n); if (game.running) world.update(game.x, game.y, game.z, game.hour, true); }; setLevel(game.sound.vol.gfx ?? (ui.touch ? 0 : 2));
+  const gl = renderer.getContext(), hdr = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+  const setLevel = n => { world.setLevel(hdr ? n : 0); 
+    /* aeltere Geraete koennen die Bildeffekte nicht */ if (game.running) world.update(game.x, game.y, game.z, game.hour, true); }; setLevel(game.sound.vol.gfx ?? (ui.ipad ? 1 : ui.touch ? 0 : 2));
 
   // ---- Maus: gefangen, wenn der Browser es erlaubt, sonst mit gedrueckter rechter Taste umsehen
   let free = false; const locked = () => document.pointerLockElement === canvas;
@@ -35,7 +37,11 @@ async function boot() {
   document.addEventListener("pointerlockerror", () => { game.lockFails = (game.lockFails || 0) + 1; if (game.lockFails > 1 && !free) { free = true; ui.toast("Maus lässt sich hier nicht fangen: mit gedrückter rechter Taste umsehen"); } });
   document.addEventListener("pointerlockchange", () => { if (locked()) { game.lockFails = 0; } else if (game.running && !ui.mode && !free) ui.open("pause"); });
   let restarting = false; game.sens = game.sound.vol.look ?? game.sens;
-  ui.bind(game, { grab, release, quality: n => { quality = ui.touch ? 1.25 : 1.6; slow = frames = 0; setLevel(n); resize(); }, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud) await game.cloud.write(""); location.reload(); } });
+  const el = document.documentElement, fsOn = el.requestFullscreen ?? el.webkitRequestFullscreen, fsOff = document.exitFullscreen ?? document.webkitExitFullscreen, canFs = fsOn && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+  const fullscreen = canFs ? () => { try { const r = (document.fullscreenElement ?? document.webkitFullscreenElement) ? fsOff.call(document) : fsOn.call(el); r?.catch?.(() => {}); } catch { /* hier nicht erlaubt */ } } : null;
+  // iPad und iPhone halten den Ton an, wenn die App gewechselt wird
+  addEventListener("pointerdown", () => { const c = game.sound.ctx; if (c && c.state !== "running") c.resume().catch(() => {}); }, true);
+  ui.bind(game, { grab, release, fullscreen, quality: n => { quality = ui.ipad ? 1.4 : ui.touch ? 1.25 : 1.6; slow = frames = 0; setLevel(n); resize(); }, restart: async () => { restarting = game.wiped = true; Game.wipe(); if (game.cloud) await game.cloud.write(""); location.reload(); } });
 
   canvas.addEventListener("pointerdown", e => {
     if (!game.running || ui.mode || ui.touch) return; e.preventDefault();
@@ -75,7 +81,7 @@ async function boot() {
   world.update(-900, -700, 0, game.hour, true); requestAnimationFrame(frame);
 
   let save = Game.local(); $("load").hidden = true; $("play").hidden = false; $("play").textContent = save ? "Weiterspielen" : "Spielen"; status(ui.touch ? "Links laufen, rechts wischen zum Umsehen" : "W A S D laufen, Maus umsehen, E sammeln");
-  $("hint").textContent = ui.touch ? "Am besten im Querformat, am PC sieht es schöner aus." : "ESC öffnet das Menü mit der ganzen Steuerung.";
+  $("hint").textContent = ui.touch ? ui.ipad ? "Tipp: über Teilen „Zum Home-Bildschirm“ läuft es im Vollbild wie eine App." : "Am besten im Querformat." : "ESC öffnet das Menü mit der ganzen Steuerung.";
   const cloud = cloudSave().then(c => { game.cloud = c; if (c?.saved && !game.running && c.saved.at > (save?.at ?? 0)) { save = c.saved; $("play").textContent = "Weiterspielen"; } });
   $("settings").hidden = false; $("settings").onclick = () => ui.open("settings");
   $("play").onclick = () => {

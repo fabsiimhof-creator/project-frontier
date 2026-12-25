@@ -10,7 +10,9 @@ const el = (tag, cls = "", text = "") => { const e = document.createElement(tag)
 const icon = id => { const i = el("img"); i.src = `icons/${id}.webp`; i.alt = ""; i.draggable = false; return i; };
 
 export class UI {
-  constructor() { this.mode = ""; this.dirty = true; this.touch = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches; this.memo = {}; this.live = true; }
+  constructor() { this.mode = ""; this.dirty = true; // iPads geben sich als Mac aus und koennen die Maus nicht fangen: dort immer Touch-Bedienung, eine Tastatur geht zusaetzlich.
+    this.ipad = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    this.touch = this.ipad || (matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches); this.memo = {}; this.live = true; }
   bind(game, actions) {
     this.g = game; this.act = actions; $("news").onclick = () => this.open("updates"); this.slots(); addEventListener("pointermove", e => this.dragMove(e)); addEventListener("pointerup", e => this.dragEnd(e));
     if (this.touch) { document.body.classList.add("touch"); this.touchControls(); }
@@ -134,7 +136,7 @@ export class UI {
   }
   win_pause() {
     const g = this.g, w = el("div", "win small"); w.append(el("h2", "", "Pause")); const add = (t, f) => { const b = el("button", "", t); b.onclick = f; w.append(b); };
-    add("Weiter", () => this.close()); add("Speichern", () => g.save(true)); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Updates", () => { this.mode = "updates"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
+    add("Weiter", () => this.close()); if (this.touch && this.act.fullscreen) add("Vollbild an/aus", () => { this.act.fullscreen(); this.close(); }); add("Speichern", () => g.save(true)); add("Einstellungen", () => { this.mode = "settings"; this.draw(); }); add("Updates", () => { this.mode = "updates"; this.draw(); }); add("Steuerung", () => { this.mode = "help"; this.draw(); }); add(this.sure ? "Wirklich? Der Spielstand wird gelöscht" : "Neues Spiel", () => { if (this.sure) this.act.restart(); else { this.sure = true; this.draw(); } });
     return w;
   }
   win_settings() {
@@ -176,9 +178,13 @@ export class UI {
 
   // ---- Touch
   touchControls() {
+    for (const e of [$("touch"), $("view")]) e.addEventListener("touchstart", x => { if (!x.target.closest("#top")) x.preventDefault(); }, { passive: false }); // keine Lupe, kein Doppeltipp-Zoom
+    addEventListener("gesturestart", e => e.preventDefault());
     const g = this.g, on = (id, down, up) => { const b = $(id); b.onpointerdown = e => { e.preventDefault(); down(); }; if (up) b.onpointerup = b.onpointercancel = b.onpointerleave = up; };
     on("t-jump", () => { g.jump = true; }); on("t-use", () => g.interact()); on("t-hit", () => { if (g.placing) g.put(); else if (g.wreck) g.dismantle(); else g.hold = true; }, () => { g.hold = false; }); on("t-rot", () => g.turn(1)); on("t-cancel", () => g.cancel());
     $("t-bag").onclick = () => this.open("inventory"); $("t-build").onclick = () => this.open("build"); $("t-village").onclick = () => this.open("village"); $("t-map").onclick = () => this.open("map"); $("t-menu").onclick = () => this.open("pause");
+    // Beim Schlagen mit demselben Finger weiter umsehen
+    const hb = $("t-hit"); let hx = 0, hy = 0; hb.addEventListener("pointerdown", e => { hx = e.clientX; hy = e.clientY; try { hb.setPointerCapture(e.pointerId); } catch { /* geht auch ohne */ } }); hb.addEventListener("pointermove", e => { if (g.hold) { g.look((e.clientX - hx) * 2, (e.clientY - hy) * 2); hx = e.clientX; hy = e.clientY; } });
     const st = $("stick"), knob = st.firstElementChild; let sid = null; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - 62) / 46, y = (e.clientY - r.top - 62) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } g.move = [x, -y]; knob.style.transform = `translate(${x * 37}px,${y * 37}px)`; };
     st.onpointerdown = e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); }; st.onpointermove = e => { if (e.pointerId === sid) mv(e); }; st.onpointerup = st.onpointercancel = () => { sid = null; g.move = [0, 0]; knob.style.transform = ""; };
     const v = $("view"); let look = null; v.addEventListener("pointerdown", e => { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; }); v.addEventListener("pointermove", e => { if (look?.id !== e.pointerId || g.menu) return; g.look((e.clientX - look.x) * 2.2, (e.clientY - look.y) * 2.2); look.x = e.clientX; look.y = e.clientY; }); v.addEventListener("pointerup", () => { look = null; });

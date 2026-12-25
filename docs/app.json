@@ -1,0 +1,10 @@
+{
+  "name": "Project Frontier",
+  "short_name": "Frontier",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#10170f",
+  "theme_color": "#10170f",
+  "icons": [{ "src": "icons/app.png", "sizes": "512x512", "type": "image/png" }]
+}
